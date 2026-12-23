@@ -1,0 +1,114 @@
+import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'wouter';
+import { Icon } from '../components/Icon';
+import { Picture } from '../components/Picture';
+import { PriceChart } from '../components/PriceChart';
+import { fetchQuote, photoCredits } from '../lib/api';
+import { country, dayMonth, duration, fullDate, km, plural, price, stopsLabel } from '../lib/format';
+import { setScene, useScene, useShowOnGlobe } from '../lib/scene';
+import { deleteTrip, patchTrip, useTrips } from '../lib/store';
+import { addDays, legsOf, nightsOf, quoteMatches, today } from '../lib/trip';
+import type { Photo, Trip } from '../lib/types';
+
+export function TripPage({ id }: { id: string }) {
+  const trip = useTrips().find((t) => t.id === id);
+  if (!trip) return <main className="panel"><h1>Voyage introuvable</h1><p className="lead">Il a été supprimé, ou créé sur un autre appareil.</p><Link href="/" className="button">Voir mes voyages</Link></main>;
+  return <Details trip={trip} />;
+}
+
+function Details({ trip }: { trip: Trip }) {
+  const [, go] = useLocation();
+  const { flying } = useScene();
+  const [error, setError] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const legs = legsOf(trip);
+  const quote = quoteMatches(trip) ? trip.quote : undefined;
+  const past = trip.start < today();
+  const signature = legs.map((l) => `${l.from.city.id}-${l.to.city.id}-${l.date}`).join();
+  useShowOnGlobe(trip.stops.map((s) => s.city), trip.roundTrip);
+
+  useEffect(() => {
+    let live = true;
+    setError('');
+    fetchQuote(legs).then((quote) => live && patchTrip(trip.id, { quote })).catch((e) => live && setError(e.message));
+    const files = trip.stops.flatMap((s) => (s.city.photo ? [s.city.photo.file] : []));
+    if (files.some((f) => !trip.credits?.[f])) {
+      photoCredits(files).then((credits) => patchTrip(trip.id, { credits: { ...trip.credits, ...credits } }));
+    }
+    return () => { live = false; };
+  }, [trip.id, signature]);
+
+  const low = quote?.history.reduce((a, b) => (b.total < a.total ? b : a));
+  const totalKm = quote?.legs.reduce((n, l) => n + l.km, 0);
+  const end = addDays(trip.start, nightsOf(trip));
+  const seen = quote?.history.at(-1)?.date;
+
+  return (
+    <main className="panel">
+      <Link href="/" className="back"><Icon name="back" />Mes voyages</Link>
+      <h1>{trip.name}</h1>
+      <p className="lead">Du {dayMonth(trip.start)} au {fullDate(end)}, {plural(nightsOf(trip), 'nuit')}{totalKm ? `, ${km(totalKm)}` : ''}</p>
+      <button className="button" disabled={flying} onClick={() => { setScene({ flying: true }); scrollTo(0, 0); }}>
+        <Icon name="play" />Survoler le voyage
+      </button>
+      {past && <p className="warning">La date de départ est passée. Modifie le voyage pour choisir une nouvelle date.</p>}
+
+      <section aria-labelledby="prix">
+        <h2 id="prix">Prix des vols</h2>
+        {quote ? (
+          <>
+            {quote.demo && <p className="demo"><b>Prix fictifs.</b> Ils servent à essayer l’application : ne réserve rien d’après ces montants.</p>}
+            <p className="total">{price(quote.total)}<small>par personne, {plural(legs.length, 'vol')}</small></p>
+            <PriceChart data={quote.history} />
+            <p className="note">
+              {low && low.total < quote.total
+                ? <>Au plus bas le {dayMonth(low.date)} : {price(quote.total - low.total)} de moins qu’aujourd’hui.</>
+                : 'C’est le prix le plus bas de la période.'}
+              {seen && seen < today() && ` Dernier relevé le ${dayMonth(seen)}.`}
+            </p>
+          </>
+        ) : !error && <p className="note">Chargement des prix…</p>}
+        {error && <p className="note" role="status">{error}{quote && ' Les derniers prix connus sont affichés.'}</p>}
+      </section>
+
+      <section aria-labelledby="etapes">
+        <h2 id="etapes">Étapes</h2>
+        <ol className="timeline">
+          <li className="flight origin"><Icon name="play" /><div><strong>Départ de {trip.stops[0].city.name}</strong></div></li>
+          {legs.map((l, i) => {
+            const q = quote?.legs[i];
+            const back = trip.roundTrip && i === legs.length - 1;
+            return (
+              <li key={i}>
+                <div className="flight">
+                  <span className="flight-date">{dayMonth(l.date)}</span>
+                  <span>{q ? `${duration(q.duration_min)}, ${stopsLabel(q.stops).toLowerCase()}` : 'Vol'}</span>
+                  {q && <b>{price(q.price)}</b>}
+                </div>
+                {back ? <p className="return">Retour à <strong>{l.to.city.name}</strong></p> : (
+                  <article className="city">
+                    {l.to.city.photo && <Picture photo={l.to.city.photo} alt={`Vue de ${l.to.city.name}`} large />}
+                    <h3>{l.to.city.name}<small>{country(l.to.city.cc)}</small></h3>
+                    <p>{plural(l.to.nights, 'nuit')}, du {dayMonth(l.date)} au {dayMonth(addDays(l.date, l.to.nights))}</p>
+                    {l.to.city.photo && <Credit photo={l.to.city.photo} text={trip.credits?.[l.to.city.photo.file]} />}
+                  </article>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
+      <div className="actions">
+        <Link href={`/voyage/${trip.id}/modifier`} className="secondary"><Icon name="edit" />Modifier</Link>
+        {confirming
+          ? <><button className="danger" onClick={() => { deleteTrip(trip.id); go('/'); }}>Supprimer définitivement</button><button className="secondary" onClick={() => setConfirming(false)}>Garder</button></>
+          : <button className="secondary" onClick={() => setConfirming(true)}><Icon name="trash" />Supprimer</button>}
+      </div>
+    </main>
+  );
+}
+
+const Credit = ({ photo, text }: { photo: Photo; text?: string }) => (
+  <p className="credit">Photo : <a href={photo.page} target="_blank" rel="noreferrer">{text ?? 'auteur et licence sur Wikimedia Commons'}</a></p>
+);
