@@ -7,6 +7,7 @@ const paths = {
   up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', check: 'M5 12l5 5 9-10', next: 'M9 5l7 7-7 7',
   share: 'M12 15V4M8 8l4-4 4 4M5 13v6h14v-6', book: 'M5 5a2 2 0 012-2h12v15H7a2 2 0 00-2 2zM5 20a1 1 0 001 1h13v-3',
   compass: 'M12 3a9 9 0 100 18 9 9 0 000-18zM15.5 8.5l-2 5-5 2 2-5z', save: 'M12 4v11M8 11l4 4 4-4M5 20h14',
+  help: 'M12 3a9 9 0 100 18 9 9 0 000-18zM9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5M12 17h.01',
   phone: 'M8 3h8a1 1 0 011 1v16a1 1 0 01-1 1H8a1 1 0 01-1-1V4a1 1 0 011-1zM11 18h2',
 };
 export const Icon = ({ name }: { name: keyof typeof paths }) => (

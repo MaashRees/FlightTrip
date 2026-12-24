@@ -9,8 +9,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error(navigator.onLine ? 'Le serveur ne répond pas. Réessaie dans un instant.' : 'Tu es hors ligne. Reconnecte-toi pour continuer.');
   }
   if (!res.ok) {
-    // 409 : le serveur explique le refus en clair
-    const detail = res.status === 409 ? (await res.json().catch(() => null))?.detail : null;
+    // 409 et 429 : le serveur explique le refus en clair
+    const detail = res.status === 409 || res.status === 429 ? (await res.json().catch(() => null))?.detail : null;
     throw new Error(detail ?? `Le serveur a refusé la demande (code ${res.status}).`);
   }
   return res.json();

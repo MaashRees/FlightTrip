@@ -5,7 +5,7 @@ import { Icon } from '../components/Icon';
 import { Picture } from '../components/Picture';
 import { PlaceFinder } from '../components/PlaceFinder';
 import { dayMonth } from '../lib/format';
-import { datesOf, directions, mapsLink, onMap } from '../lib/guide';
+import { datesOf, directions, mapsLink, onMap, siteOf } from '../lib/guide';
 import { useShowOnMap } from '../lib/scene';
 import { patchGuide, useGuides } from '../lib/store';
 import type { Guide, Place, Step } from '../lib/types';
@@ -92,7 +92,7 @@ function Details({ guide, at }: { guide: Guide; at: number }) {
                 <div className="place-tools">
                   <label className="check"><input type="checkbox" checked={!!p.done} onChange={(e) => changePlace(p.id, { done: e.target.checked })} />Vu</label>
                   <a href={mapsLink(p)} target="_blank" rel="noreferrer">Google Maps</a>
-                  {p.link && <a href={p.link} target="_blank" rel="noreferrer">En savoir plus</a>}
+                  {p.link && <a href={p.link} target="_blank" rel="noreferrer noopener">En savoir plus <small>({siteOf(p.link)})</small></a>}
                 </div>
               </>
             )}
