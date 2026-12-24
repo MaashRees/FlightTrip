@@ -3,6 +3,7 @@ import { Route, Switch, useLocation } from 'wouter';
 import { Home } from './pages/Home';
 import { GuideNew } from './pages/GuideNew';
 import { GuidePage } from './pages/GuidePage';
+import { Help } from './pages/Help';
 import { StepPage } from './pages/StepPage';
 import { useScene } from './lib/scene';
 import { Planner } from './pages/Planner';
@@ -21,6 +22,7 @@ export function App() {
         <Route path="/nouveau"><Planner /></Route>
         <Route path="/voyage/:id/modifier">{({ id }) => <Planner id={id} />}</Route>
         <Route path="/voyage/:id">{({ id }) => <TripPage id={id} />}</Route>
+        <Route path="/aide"><Help /></Route>
         <Route path="/carnet/nouveau"><GuideNew /></Route>
         <Route path="/carnet/:id">{({ id }) => <GuidePage id={id} />}</Route>
         <Route path="/carnet/:id/:step">{({ id, step }) => <StepPage id={id} step={step} />}</Route>
