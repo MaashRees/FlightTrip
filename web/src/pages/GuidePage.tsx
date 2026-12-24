@@ -199,28 +199,35 @@ function Budget({ guide, change, days }: Part & { days: number }) {
 
 /** Met les photos du carnet dans le cache de l'application, pour les zones sans réseau. */
 function Offline({ guide }: { guide: Guide }) {
-  const [state, setState] = useState<'' | 'done' | number>('');
-  const photos = placesOf(guide).flatMap((p) => (p.photo ? [p.photo] : []));
-  if (!photos.length || !('serviceWorker' in navigator)) return null;
+  const [percent, setPercent] = useState<number | null>(null);
+  const [missing, setMissing] = useState<number | null>(null);
+  const urls = [...new Set(placesOf(guide).flatMap((p) => (p.photo ? [p.photo.large, p.photo.small] : [])))];
+  if (!urls.length || !('serviceWorker' in navigator)) return null;
   const save = async () => {
-    setState(0);
-    const urls = photos.flatMap((p) => [p.large, p.small]);
-    let ok = 0, tried = 0;
+    setPercent(0); setMissing(null);
+    await navigator.serviceWorker.ready;
+    const todo = [...urls];
+    let tried = 0;
     const next = async (): Promise<void> => {
-      const u = urls.pop();
+      const u = todo.pop();
       if (!u) return;
-      try { if ((await fetch(u, { mode: 'cors' })).ok) ok++; } catch { /* compté comme manquant */ }
-      setState(Math.round((++tried / (photos.length * 2)) * 100));
+      // Le service worker range la photo au passage ; un échec se voit au contrôle final
+      await fetch(u, { mode: 'cors' }).then((r) => r.blob()).catch(() => {});
+      setPercent(Math.round((++tried / urls.length) * 100));
       return next();
     };
     await Promise.all([next(), next(), next()]);
-    setState(ok ? 'done' : '');
+    await new Promise((r) => setTimeout(r, 500));
+    const kept = await caches.open('photos').then((c) => Promise.all(urls.map((u) => c.match(u)))).catch(() => []);
+    setMissing(urls.length - kept.filter(Boolean).length);
+    setPercent(null);
   };
   return (
     <div className="part">
-      <button className="secondary" onClick={save} disabled={typeof state === 'number'}><Icon name={state === 'done' ? 'check' : 'save'} />
-        {typeof state === 'number' ? `Téléchargement, ${state} %` : state === 'done' ? 'Photos enregistrées' : 'Garder les photos hors connexion'}
+      <button className="secondary" onClick={save} disabled={percent !== null}><Icon name={missing === 0 ? 'check' : 'save'} />
+        {percent !== null ? `Téléchargement, ${percent} %` : missing === 0 ? 'Photos enregistrées' : missing ? 'Réessayer les photos manquantes' : 'Garder les photos hors connexion'}
       </button>
+      {!!missing && <p className="warning" role="alert">{missing === urls.length ? 'Aucune photo n’a pu être enregistrée.' : 'Une partie des photos n’a pas pu être enregistrée.'} Vérifie ta connexion, puis réessaie dans une minute.</p>}
       <p className="note">Le texte du carnet marche toujours sans réseau. Pour la carte, survole le parcours une fois avant de partir : les zones vues restent sur l’appareil.</p>
     </div>
   );
