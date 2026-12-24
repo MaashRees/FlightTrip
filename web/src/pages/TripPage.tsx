@@ -71,7 +71,9 @@ function Details({ trip }: { trip: Trip }) {
             )}
             {missing.length > 0 && <p className="warning">{missing.some((l) => l.problem === 'error')
               ? 'Kiwi.com n’a pas répondu pour tous les vols. Rouvre ce voyage dans quelques minutes.'
-              : 'Certains vols n’ont pas été trouvés : le total est incomplet. Essaie une autre date.'}</p>}
+              : missing.every((l) => l.problem === 'later')
+                ? 'Les vols à plus d’un an ne sont pas encore en vente : leur prix apparaîtra plus tard.'
+                : 'Certains vols n’ont pas été trouvés : le total est incomplet. Essaie une autre date.'}</p>}
             {low ? (
               <>
                 <PriceChart data={history} />
@@ -103,7 +105,7 @@ function Details({ trip }: { trip: Trip }) {
               <li key={i}>
                 <div className="flight">
                   <span className="flight-date">{dayMonth(day)}</span>
-                  <span>{o ? `${duration(o.duration_min)}, ${stopsLabel(o.stops).toLowerCase()}` : q?.problem === 'none' ? 'Aucun vol trouvé' : q?.problem ? 'Prix indisponible' : 'Vol'}</span>
+                  <span>{o ? `${duration(o.duration_min)}, ${stopsLabel(o.stops).toLowerCase()}` : q?.problem === 'none' ? 'Aucun vol trouvé' : q?.problem === 'later' ? 'Pas encore en vente' : q?.problem ? 'Prix indisponible' : 'Vol'}</span>
                   {o && <b>{price(o.price)}</b>}
                   {o && o.from_iata && (
                     <span className="flight-more">

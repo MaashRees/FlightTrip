@@ -109,6 +109,11 @@ class Alerts:
             raise AlertError("Le serveur a atteint son nombre maximal d'alertes.")
         reference = self.prices.total(legs)
         text = json.dumps(subscription)
+        # Sans essai, n'importe qui pourrait enregistrer des alertes vers des adresses inventées.
+        # On ne s'en passe que pour mettre à jour une alerte déjà vérifiée (voyage modifié).
+        if not confirm and not self.rows(
+                "SELECT 1 FROM alerts WHERE endpoint=? AND trip_id=? AND subscription=?", (endpoint, trip_id, text)):
+            confirm = True
         if confirm:  # vérifie toute la chaîne avant de promettre une alerte
             limit = threshold(reference)
             body = f"Tu seras prévenu si le total passe à {euros(limit)} ou moins." if limit else \

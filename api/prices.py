@@ -21,7 +21,9 @@ FRESH = timedelta(hours=6)       # un prix plus récent est réutilisé tel quel
 RECENT = timedelta(hours=36)     # au-delà, un prix ne peut plus déclencher d'alerte
 WATCH_DAYS = 30                  # un vol n'est plus suivi 30 jours après la dernière visite
 MAX_PER_DAY = int(os.getenv("KIWI_MAX_PER_DAY") or 400)
+VISITOR_SHARE = 0.75             # le reste du quota est gardé pour le relevé quotidien et les alertes
 FLEX = timedelta(days=3)         # élargissement si aucun vol le jour voulu
+ON_SALE = timedelta(days=366)    # plus loin, les compagnies ne vendent pas encore : rien à chercher
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS offers (
@@ -64,6 +66,12 @@ def summarize(flight: dict) -> dict:
     }
 
 
+def on_sale(key: tuple) -> bool:
+    """Vol à venir que les compagnies vendent déjà."""
+    today = date.today()
+    return today.isoformat() <= key[2] <= (today + ON_SALE).isoformat()
+
+
 class Prices:
     def __init__(self, get_city):
         self.get_city = get_city
@@ -78,13 +86,26 @@ class Prices:
         with self.lock, self.db:
             return self.db.execute(sql, args).fetchall()
 
-    def _spend(self) -> None:
+    def _spend(self, for_visitor: bool) -> None:
+        """Compte un appel à Kiwi. Les demandes des visiteurs n'ont droit qu'à une part du quota."""
         with self.lock:
             day, used = self.count
             used = used if day == date.today() else 0
-            if used >= MAX_PER_DAY:
+            limit = int(MAX_PER_DAY * VISITOR_SHARE) if for_visitor else MAX_PER_DAY
+            if used >= limit:
                 raise kiwi.KiwiError("limite quotidienne de recherches atteinte")
             self.count = (date.today(), used + 1)
+
+    def stale(self, keys: list[tuple]) -> int:
+        """Nombre de vols à venir sans prix récent : ceux qu'une demande ferait chercher chez Kiwi."""
+        now = datetime.now(timezone.utc)
+        stale = 0
+        for key in set(keys):
+            if not on_sale(key):
+                continue
+            known = self.latest(key)
+            stale += not known or now - known[0] >= FRESH
+        return stale
 
     def latest(self, key: tuple) -> tuple[datetime, dict | None] | None:
         rows = self._rows(
@@ -92,30 +113,39 @@ class Prices:
             "ORDER BY seen_at DESC LIMIT 1", key)
         return (datetime.fromisoformat(rows[0][0]), json.loads(rows[0][1])) if rows else None
 
-    def refresh(self, key: tuple) -> tuple[datetime, dict | None]:
+    def refresh(self, key: tuple, for_visitor: bool = True) -> tuple[datetime, dict | None]:
         """Prix récent d'un vol. Deux demandes simultanées ne font qu'une recherche."""
         with self.lock:
             busy = self.busy.setdefault(key, threading.Lock())
-        with busy:
-            known = self.latest(key)
-            now = datetime.now(timezone.utc)
-            if known and now - known[0] < FRESH:
-                return known
-            self._spend()
-            a, b, day = self.get_city(key[0]), self.get_city(key[1]), date.fromisoformat(key[2])
-            place = lambda c: (c["name"].split(" (")[0], (c["lat"], c["lng"]))
-            wider = (max(date.today(), day - FLEX), day + FLEX)
-            flights = kiwi.search(place(a), place(b), day, day, wider)
-            offer = summarize(flights[0]) if flights else None
-            self._rows(
-                "INSERT OR REPLACE INTO offers VALUES (?,?,?,?,?,?)",
-                (*key, date.today().isoformat(), now.isoformat(), json.dumps(offer, ensure_ascii=False)))
-            return now, offer
+        try:
+            with busy:
+                known = self.latest(key)
+                now = datetime.now(timezone.utc)
+                if known and now - known[0] < FRESH:
+                    return known
+                a, b, day = self.get_city(key[0]), self.get_city(key[1]), date.fromisoformat(key[2])
+                place = lambda c: (c["name"].split(" (")[0], (c["lat"], c["lng"]))
+                wider = (max(date.today(), day - FLEX), day + FLEX)
+                flights = kiwi.search(place(a), place(b), day, day, wider, lambda: self._spend(for_visitor))
+                offer = summarize(flights[0]) if flights else None
+                self._rows(
+                    "INSERT OR REPLACE INTO offers VALUES (?,?,?,?,?,?)",
+                    (*key, date.today().isoformat(), now.isoformat(), json.dumps(offer, ensure_ascii=False)))
+                return now, offer
+        finally:
+            with self.lock:  # sinon la table grandit à chaque vol demandé
+                if self.busy.get(key) is busy and not busy.locked():
+                    del self.busy[key]
 
     def _leg(self, key: tuple) -> dict:
         problem = None
         try:
-            seen, offer = self.refresh(key)
+            if not on_sale(key):  # vol passé, ou pas encore en vente : le dernier prix connu suffit
+                seen, offer = self.latest(key) or (None, None)
+                if not offer and key[2] > date.today().isoformat():
+                    problem = "later"
+            else:
+                seen, offer = self.refresh(key)
         except kiwi.KiwiError as e:
             log.warning("Kiwi, vol %s : %s", key, e)
             seen, offer = self.latest(key) or (None, None)
@@ -131,7 +161,7 @@ class Prices:
         today = date.today()
         keys = [(a["id"], b["id"], day.isoformat()) for a, b, day in legs]
         for key in keys:
-            if key[2] >= today.isoformat():
+            if on_sale(key):
                 self._rows("INSERT OR REPLACE INTO watched VALUES (?,?,?,?)", (*key, today.isoformat()))
         result = list(self.pool.map(self._leg, keys))
 
@@ -174,7 +204,7 @@ class Prices:
         done = 0
         for key in todo:
             try:
-                self.refresh(key)
+                self.refresh(key, for_visitor=False)
                 done += 1
             except kiwi.KiwiError as e:
                 log.warning("Suivi interrompu : %s", e)
