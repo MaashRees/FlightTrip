@@ -1,9 +1,14 @@
+import os
+import tempfile
 from datetime import date
 from itertools import permutations
 from random import Random
 
 import pytest
 from fastapi.testclient import TestClient
+
+os.environ["PRICE_SOURCE"] = "demo"
+os.environ["DATA_DIR"] = tempfile.mkdtemp()
 
 from api.geo import _exact, _heuristic, haversine_km, length
 from api.main import app, cities
@@ -66,7 +71,7 @@ def test_prix_signales_fictifs_et_coherents():
                      {"from_id": b, "to_id": a, "date": "2027-03-20"}]}
     r = client.post("/api/quotes", json=body).json()
     assert r["demo"] is True
-    assert r["total"] == sum(l["price"] for l in r["legs"]) == r["history"][-1]["total"]
+    assert r["total"] == sum(l["offer"]["price"] for l in r["legs"]) == r["history"][-1]["total"]
     assert r["history"][-1]["date"] == date.today().isoformat()
     assert client.post("/api/quotes", json=body).json() == r
 

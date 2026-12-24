@@ -220,3 +220,6 @@ __marimo__/
 # Application web
 node_modules/
 web/dist/
+
+# Historique des prix
+/data/

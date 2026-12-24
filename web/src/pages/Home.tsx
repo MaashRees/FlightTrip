@@ -36,7 +36,7 @@ export function Home() {
                     <h2>{t.name}</h2>
                     <p>{t.stops.map((s) => s.city.name.replace(/ \(.*/, '')).join(' · ')}</p>
                     <p className="muted">{fullDate(t.start)}, {plural(nightsOf(t), 'nuit')}</p>
-                    {t.quote && quoteMatches(t) && <p><b>{price(t.quote.total)}</b>{t.quote.demo && <small> prix fictif</small>}</p>}
+                    {t.quote && t.quote.total !== null && quoteMatches(t) && <p><b>{price(t.quote.total)}</b>{t.quote.demo && <small> prix fictif</small>}</p>}
                   </Link>
                 </li>
               );

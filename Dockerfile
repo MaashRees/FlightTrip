@@ -8,13 +8,14 @@ RUN npm run build
 
 # 2. API Python qui sert aussi l'application compilée
 FROM python:3.13-slim
-ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PORT=8000 STATIC_DIR=/app/web
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PORT=8000 STATIC_DIR=/app/web DATA_DIR=/data
 WORKDIR /app
 COPY api/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY api/ ./api/
 COPY --from=web /web/dist ./web/
-RUN useradd --system app
+RUN useradd --system app && mkdir /data && chown app /data
+VOLUME /data
 USER app
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=5 \

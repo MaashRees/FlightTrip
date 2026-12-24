@@ -1,6 +1,8 @@
 """API FlightTrip. Sert aussi l'application web compilée : un seul conteneur."""
 
 import os
+import threading
+from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
 
@@ -12,9 +14,11 @@ from pydantic import BaseModel, Field
 from . import demo_prices
 from .cities import Cities, fold
 from .geo import haversine_km, length, shortest_order
+from .prices import Prices
 
 STATIC_DIR = Path(os.getenv("STATIC_DIR", Path(__file__).parent.parent / "web" / "dist"))
 MAX_STOPS = 20
+DEMO = os.getenv("PRICE_SOURCE") == "demo"
 
 CSP = "; ".join([
     "default-src 'self'",
@@ -25,9 +29,19 @@ CSP = "; ".join([
     "object-src 'none'", "base-uri 'self'", "frame-ancestors 'none'",
 ])
 
-app = FastAPI(title="FlightTrip", docs_url="/api/docs", openapi_url="/api/openapi.json")
-app.add_middleware(GZipMiddleware, minimum_size=1000)
 cities = Cities()
+prices = Prices(cities.get)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    if not DEMO:
+        threading.Thread(target=prices.watch_forever, daemon=True).start()
+    yield
+
+
+app = FastAPI(title="FlightTrip", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 
 @app.middleware("http")
@@ -99,7 +113,7 @@ def optimize(body: RouteIn):
 @app.post("/api/quotes")
 def quotes(body: QuoteIn):
     legs = [(city(l.from_id), city(l.to_id), l.date) for l in body.legs]
-    return demo_prices.quote(legs, date.today())
+    return demo_prices.quote(legs, date.today()) if DEMO else prices.quote(legs)
 
 
 @app.api_route("/api/{rest:path}", methods=["GET", "POST"], include_in_schema=False)

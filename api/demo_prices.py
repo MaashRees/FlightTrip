@@ -1,4 +1,4 @@
-"""Prix FICTIFS, le temps de brancher une vraie source.
+"""Prix FICTIFS, pour développer sans appeler Kiwi (PRICE_SOURCE=demo).
 
 Ils dépendent de la distance et varient de façon stable : le même vol donne
 toujours le même prix le même jour. Chaque réponse porte `demo: true`, et
@@ -33,10 +33,13 @@ def quote(legs: list[tuple[dict, dict, date]], today: date) -> dict:
         km = haversine_km(a, b)
         stops = 0 if km < 5500 else 1 if km < 13000 else 2
         result.append({
-            "from": a["id"], "to": b["id"], "date": day.isoformat(), "km": round(km),
-            "price": leg_price(a, b, day, today),
-            "duration_min": round(km / 830 * 60 + 35 + stops * 130),
-            "stops": stops,
+            "from": a["id"], "to": b["id"], "date": day.isoformat(), "problem": None, "seen_at": None,
+            "offer": {
+                "price": leg_price(a, b, day, today),
+                "duration_min": round(km / 830 * 60 + 35 + stops * 130), "stops": stops,
+                "from_iata": None, "to_iata": None, "departure": None, "arrival": None,
+                "airlines": [], "cabin_bag": True, "url": None,
+            },
         })
     history = []
     for back in range(HISTORY_DAYS - 1, -1, -1):
@@ -46,6 +49,6 @@ def quote(legs: list[tuple[dict, dict, date]], today: date) -> dict:
             "total": sum(leg_price(a, b, day, seen) for a, b, day in legs),
         })
     return {
-        "demo": True, "currency": "EUR", "total": sum(l["price"] for l in result),
+        "demo": True, "currency": "EUR", "total": sum(l["offer"]["price"] for l in result),
         "legs": result, "history": history,
     }

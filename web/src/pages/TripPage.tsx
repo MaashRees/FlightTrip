@@ -5,6 +5,7 @@ import { Picture } from '../components/Picture';
 import { PriceChart } from '../components/PriceChart';
 import { fetchQuote, photoCredits } from '../lib/api';
 import { country, dayMonth, duration, fullDate, km, plural, price, stopsLabel } from '../lib/format';
+import { distanceKm } from '../lib/geo';
 import { setScene, useScene, useShowOnGlobe } from '../lib/scene';
 import { deleteTrip, patchTrip, useTrips } from '../lib/store';
 import { addDays, legsOf, nightsOf, quoteMatches, today } from '../lib/trip';
@@ -38,16 +39,19 @@ function Details({ trip }: { trip: Trip }) {
     return () => { live = false; };
   }, [trip.id, signature]);
 
-  const low = quote?.history.reduce((a, b) => (b.total < a.total ? b : a));
-  const totalKm = quote?.legs.reduce((n, l) => n + l.km, 0);
+  const history = quote?.history ?? [];
+  const low = history.length > 1 ? history.reduce((a, b) => (b.total < a.total ? b : a)) : undefined;
+  const totalKm = legs.reduce((n, l) => n + distanceKm(l.from.city, l.to.city), 0);
+  const missing = quote?.legs.filter((l) => !l.offer) ?? [];
+  const known = quote?.legs.reduce((n, l) => n + (l.offer?.price ?? 0), 0) ?? 0;
   const end = addDays(trip.start, nightsOf(trip));
-  const seen = quote?.history.at(-1)?.date;
+  const seen = history.at(-1)?.date;
 
   return (
     <main className="panel">
       <Link href="/" className="back"><Icon name="back" />Mes voyages</Link>
       <h1>{trip.name}</h1>
-      <p className="lead">Du {dayMonth(trip.start)} au {fullDate(end)}, {plural(nightsOf(trip), 'nuit')}{totalKm ? `, ${km(totalKm)}` : ''}</p>
+      <p className="lead">Du {dayMonth(trip.start)} au {fullDate(end)}, {plural(nightsOf(trip), 'nuit')}, {km(totalKm)}</p>
       <button className="button" disabled={flying} onClick={() => { setScene({ flying: true }); scrollTo(0, 0); }}>
         <Icon name="play" />Survoler le voyage
       </button>
@@ -58,16 +62,26 @@ function Details({ trip }: { trip: Trip }) {
         {quote ? (
           <>
             {quote.demo && <p className="demo"><b>Prix fictifs.</b> Ils servent à essayer l’application : ne réserve rien d’après ces montants.</p>}
-            <p className="total">{price(quote.total)}<small>par personne, {plural(legs.length, 'vol')}</small></p>
-            <PriceChart data={quote.history} />
-            <p className="note">
-              {low && low.total < quote.total
-                ? <>Au plus bas le {dayMonth(low.date)} : {price(quote.total - low.total)} de moins qu’aujourd’hui.</>
-                : 'C’est le prix le plus bas de la période.'}
-              {seen && seen < today() && ` Dernier relevé le ${dayMonth(seen)}.`}
-            </p>
+            {missing.length < legs.length && (
+              <p className="total">{price(known)}<small>par personne, {missing.length ? `${legs.length - missing.length} vols sur ${legs.length}` : plural(legs.length, 'vol')}</small></p>
+            )}
+            {missing.length > 0 && <p className="warning">{missing.some((l) => l.problem === 'error')
+              ? 'Kiwi.com n’a pas répondu pour tous les vols. Rouvre ce voyage dans quelques minutes.'
+              : 'Certains vols n’ont pas été trouvés : le total est incomplet. Essaie une autre date.'}</p>}
+            {low ? (
+              <>
+                <PriceChart data={history} />
+                <p className="note">
+                  {quote.total !== null && (low.total < quote.total
+                    ? `Au plus bas le ${dayMonth(low.date)} : ${price(quote.total - low.total)} de moins qu’aujourd’hui.`
+                    : 'C’est le prix le plus bas depuis le début du suivi.')}
+                  {seen && seen < today() && ` Dernier relevé le ${dayMonth(seen)}.`}
+                </p>
+              </>
+            ) : quote.total !== null && <p className="note">Le suivi commence aujourd’hui : la courbe apparaîtra dès demain.</p>}
+            {!quote.demo && <p className="note">Prix les plus bas trouvés sur Kiwi.com pour un adulte.{quote.legs.some((l) => l.offer && !l.offer.cabin_bag) && ' Certains ne comprennent qu’un petit sac, sans bagage cabine.'} Vérifie toujours le prix avant de réserver.</p>}
           </>
-        ) : !error && <p className="note">Chargement des prix…</p>}
+        ) : !error && <p className="note">Recherche des vols, quelques secondes…</p>}
         {error && <p className="note" role="status">{error}{quote && ' Les derniers prix connus sont affichés.'}</p>}
       </section>
 
@@ -77,13 +91,22 @@ function Details({ trip }: { trip: Trip }) {
           <li className="flight origin"><Icon name="play" /><div><strong>Départ de {trip.stops[0].city.name}</strong></div></li>
           {legs.map((l, i) => {
             const q = quote?.legs[i];
+            const o = q?.offer;
+            const day = o?.departure?.slice(0, 10) ?? l.date;
             const back = trip.roundTrip && i === legs.length - 1;
             return (
               <li key={i}>
                 <div className="flight">
-                  <span className="flight-date">{dayMonth(l.date)}</span>
-                  <span>{q ? `${duration(q.duration_min)}, ${stopsLabel(q.stops).toLowerCase()}` : 'Vol'}</span>
-                  {q && <b>{price(q.price)}</b>}
+                  <span className="flight-date">{dayMonth(day)}</span>
+                  <span>{o ? `${duration(o.duration_min)}, ${stopsLabel(o.stops).toLowerCase()}` : q?.problem === 'none' ? 'Aucun vol trouvé' : q?.problem ? 'Prix indisponible' : 'Vol'}</span>
+                  {o && <b>{price(o.price)}</b>}
+                  {o && o.from_iata && (
+                    <span className="flight-more">
+                      {o.from_iata} – {o.to_iata}, {o.airlines.join(', ')}
+                      {day !== l.date && <em> Rien trouvé le {dayMonth(l.date)}, voici le {dayMonth(day)}.</em>}
+                      {o.url && <> <a href={o.url} target="_blank" rel="noreferrer">Voir ce vol sur Kiwi.com</a></>}
+                    </span>
+                  )}
                 </div>
                 {back ? <p className="return">Retour à <strong>{l.to.city.name}</strong></p> : (
                   <article className="city">
