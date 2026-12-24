@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Map as MapLibreMap, Marker, setWorkerUrl, type GeoJSONSource, type StyleSpecification } from 'maplibre-gl';
+import { Map as MapLibreMap, Marker, setWorkerUrl, type GeoJSONSource, type LayerSpecification, type StyleSpecification } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { navigate } from 'wouter/use-browser-location';
 import { feature, mesh } from 'topojson-client';
 import type { Feature, MultiLineString } from 'geojson';
 import world from 'world-atlas/countries-50m.json';
 import { arc, bearing, distanceKm, frame, zoomForRadius } from '../lib/geo';
 import { setScene, useScene } from '../lib/scene';
-import type { City } from '../lib/types';
+import type { Pin } from '../lib/types';
 import { Icon } from './Icon';
 import { Picture } from './Picture';
 
@@ -57,7 +58,7 @@ function style(): StyleSpecification {
   const color = css('--route');
   return {
     version: 8,
-    projection: { type: 'globe' },
+    projection: { type: 'globe' }, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     sources: {
       land: { type: 'geojson', data: land }, borders: { type: 'geojson', data: borders as any },
       coast: { type: 'geojson', data: coast }, route: { type: 'geojson', data: none }, flown: { type: 'geojson', data: none },
@@ -71,6 +72,28 @@ function style(): StyleSpecification {
       { id: 'flown', type: 'line', source: 'flown', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': 3 } },
     ],
   };
+}
+
+/** Carte routière d'un carnet : tuiles libres OpenFreeMap (données OpenStreetMap), aux couleurs de l'application. */
+const OSM = 'https://tiles.openfreemap.org/planet';
+function roadMap(): LayerSpecification[] {
+  const osm = (id: string, layer: string, classes: string[], rest: object) =>
+    ({ id, source: 'osm', 'source-layer': layer, minzoom: 3.5, filter: ['in', ['get', 'class'], ['literal', classes]], ...rest }) as unknown as LayerSpecification;
+  const width = (a: number, b: number) => ['interpolate', ['exponential', 1.4], ['zoom'], 5, a, 14, b];
+  return [
+    { id: 'osm-land', type: 'background', minzoom: 3.5, paint: { 'background-color': css('--land') } },
+    osm('osm-wood', 'landcover', ['wood'], { type: 'fill', paint: { 'fill-color': css('--border'), 'fill-opacity': 0.35 } }),
+    osm('osm-ice', 'landcover', ['ice'], { type: 'fill', paint: { 'fill-color': css('--ice') } }),
+    osm('osm-river', 'waterway', ['river'], { type: 'line', minzoom: 8, paint: { 'line-color': css('--sea'), 'line-width': width(0.6, 4) } }),
+    osm('osm-water', 'water', ['ocean', 'lake', 'river', 'sea', 'bay', 'pond', 'dock'], { type: 'fill', paint: { 'fill-color': css('--sea') } }),
+    osm('osm-minor', 'transportation', ['secondary', 'tertiary', 'minor'], { type: 'line', minzoom: 8, paint: { 'line-color': css('--border'), 'line-width': width(0.4, 4) } }),
+    osm('osm-road', 'transportation', ['motorway', 'trunk', 'primary'], { type: 'line', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': css('--road'), 'line-width': width(1, 7) } }),
+    osm('osm-names', 'place', ['city', 'town', 'village'], {
+      type: 'symbol', minzoom: 6,
+      layout: { 'text-field': ['coalesce', ['get', 'name:fr'], ['get', 'name:latin'], ['get', 'name']], 'text-font': ['Noto Sans Regular'], 'text-size': 12, 'text-padding': 8 },
+      paint: { 'text-color': css('--soft'), 'text-halo-color': css('--land'), 'text-halo-width': 1.5 },
+    }),
+  ];
 }
 
 const PLANE = 'M0-46c5 0 8 7 8 16v18l38 24v10L8 11v20l12 9v8L0 43l-20 5v-8l12-9V11l-38 11V12L-8-12v-18c0-9 3-16 8-16z';
@@ -91,18 +114,19 @@ export default function Globe() {
   const map = useRef<MapLibreMap | null>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [arrival, setArrival] = useState<City | null>(null);
-  const { cities, roundTrip, flying } = useScene();
-  const path = roundTrip && cities.length > 1 ? [...cities, cities[0]] : cities;
+  const [arrival, setArrival] = useState<Pin | null>(null);
+  const { cities, roundTrip, flying, track } = useScene();
+  const detail = track !== null;
+  const path = track ?? (roundTrip && cities.length > 1 ? [...cities, cities[0]] : cities);
   const flyingRef = useRef(flying);
   flyingRef.current = flying;
-  const key = path.map((c) => c.id).join();
+  const key = `${detail}|${cities.map((c) => `${c.id}${c.name}${c.lat}${c.lng}`)}|${path.map((c) => `${c.id}${c.lat}${c.lng}`)}`;
 
   useEffect(() => {
     let m: MapLibreMap;
     try {
       m = new MapLibreMap({
-        container: box.current!, style: style(), center: [12, 24], zoom: 1, minZoom: -1, maxZoom: 7,
+        container: box.current!, style: style(), center: [12, 24], zoom: 1, minZoom: -1, maxZoom: 15,
         attributionControl: false, dragRotate: false, pitchWithRotate: false, fadeDuration: 0,
       });
     } catch {
@@ -113,8 +137,7 @@ export default function Globe() {
     m.once('load', () => { map.current = m; setReady(true); });
     const dark = matchMedia('(prefers-color-scheme: dark)');
     const recolor = () => {
-      const s = style();
-      for (const l of s.layers) for (const [k, v] of Object.entries(l.paint ?? {})) if (k.endsWith('color')) m.setPaintProperty(l.id, k as any, v);
+      for (const l of [...style().layers, ...roadMap()]) if (m.getLayer(l.id)) for (const [k, v] of Object.entries(l.paint ?? {})) if (k.endsWith('color')) m.setPaintProperty(l.id, k as any, v);
     };
     dark.addEventListener('change', recolor);
     return () => { dark.removeEventListener('change', recolor); map.current = null; m.remove(); };
@@ -124,22 +147,60 @@ export default function Globe() {
     const m = map.current;
     if (!m) return;
     const { clientWidth: w, clientHeight: h } = m.getContainer();
+    const all = detail ? [...cities, ...path] : [];
+    // À l'échelle d'une région, on cadre au plus près ; à l'échelle du monde, on montre le globe
+    if (all.length && all.every((p) => distanceKm(all[0], p) < 2500)) {
+      const lngs = all.map((p) => all[0].lng + ((p.lng - all[0].lng + 540) % 360) - 180), lats = all.map((p) => p.lat);
+      m.fitBounds([Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)], {
+        padding: { top: 48, bottom: 56, left: Math.min(60, w * 0.12), right: Math.min(110, w * 0.2) },
+        maxZoom: 11, duration: animate && !calm() ? 1100 : 0,
+      });
+      return;
+    }
     const view = cities.length ? frame(cities, w, h) : { center: [12, 24] as [number, number], zoom: zoomForRadius(Math.min(w, h) * 0.44, 24) };
     if (animate && !calm()) m.easeTo({ ...view, duration: 1100 });
     else m.jumpTo(view);
   };
+
+  // La carte détaillée n'est chargée que pour un carnet
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    if (!detail) {
+      for (const l of roadMap()) if (m.getLayer(l.id)) m.setLayoutProperty(l.id, 'visibility', 'none');
+      return;
+    }
+    const show = () => { for (const l of roadMap()) if (m.getLayer(l.id)) m.setLayoutProperty(l.id, 'visibility', 'visible'); };
+    if (m.getSource('osm')) return show();
+    m.addSource('osm', { type: 'vector', url: OSM });
+    for (const l of roadMap()) m.addLayer({ ...l, layout: { ...l.layout, visibility: 'none' } } as LayerSpecification, 'route');
+    // Sans réseau, les couches restent cachées et le globe simplifié reste visible
+    for (const l of roadMap()) if (l.type !== 'background') m.setLayoutProperty(l.id, 'visibility', 'visible');
+    const loaded = (e: any) => {
+      if (e.sourceId !== 'osm' || !e.tile) return;
+      m.off('sourcedata', loaded);
+      show();
+    };
+    m.on('sourcedata', loaded);
+    return () => { m.off('sourcedata', loaded); };
+  }, [detail, ready]);
 
   // Tracé, repères et cadrage
   useEffect(() => {
     const m = map.current;
     if (!m) return;
     (m.getSource('route') as GeoJSONSource).setData({
-      type: 'FeatureCollection', features: path.slice(1).map((c, i) => line(arc(path[i], c))),
+      type: 'FeatureCollection', features: path.slice(1).map((c, i) => line(arc(path[i], c, detail ? 8 : 96))),
     });
     (m.getSource('flown') as GeoJSONSource).setData(none);
     const markers = cities.map((c, i) => {
       const el = document.createElement('div');
       el.className = 'pin';
+      if (c.href) {
+        el.classList.add('link');
+        el.title = c.name;
+        el.addEventListener('click', () => navigate(c.href!));
+      }
       const dot = document.createElement('b');
       dot.textContent = String(i + 1);
       const label = document.createElement('span');
@@ -147,10 +208,28 @@ export default function Globe() {
       el.append(dot, label);
       return new Marker({ element: el, anchor: 'center', opacityWhenCovered: '0' }).setLngLat([c.lng, c.lat]).addTo(m);
     });
+    // Un nom qui en recouvrirait un autre, ou un repère, se cache jusqu'au prochain zoom
+    const declutter = () => {
+      const pins = markers.map((k) => k.getElement());
+      const taken = pins.map((el) => el.firstElementChild!.getBoundingClientRect());
+      const edge = m.getContainer().getBoundingClientRect().right;
+      const names = pins.map((el) => {
+        el.classList.remove('left');
+        el.classList.toggle('left', el.lastElementChild!.getBoundingClientRect().right > edge);
+        return el.lastElementChild!.getBoundingClientRect();
+      });
+      names.forEach((r, i) => {
+        const hit = taken.some((t, j) => j !== i && r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top);
+        pins[i].classList.toggle('crowded', hit);
+        if (!hit) taken.push(r);
+      });
+    };
     overview();
+    declutter();
     const resize = () => { if (!flyingRef.current) overview(false); };
     m.on('resize', resize);
-    return () => { m.off('resize', resize); markers.forEach((k) => k.remove()); };
+    m.on('moveend', declutter);
+    return () => { m.off('resize', resize); m.off('moveend', declutter); markers.forEach((k) => k.remove()); };
   }, [key, ready]);
 
   // Sans voyage affiché, le globe tourne lentement
@@ -173,9 +252,31 @@ export default function Globe() {
   // Survol du voyage, ville après ville
   useEffect(() => {
     const m = map.current;
-    if (!m || !flying || path.length < 2) return;
+    if (!m || !flying || path.length < (detail ? 1 : 2)) return;
     const ctl = new AbortController();
     const { signal } = ctl;
+    if (track) {
+      (async () => {
+        const done: Feature[] = [];
+        for (let i = 0; i < track.length && !signal.aborted; i++) {
+          const here = { center: [track[i].lng, track[i].lat] as [number, number], zoom: 9.5 };
+          if (calm()) m.jumpTo(here);
+          else { m.flyTo({ ...here, duration: 1500 }); await wait(1550, signal); }
+          if (signal.aborted) break;
+          if (i) done.push(line(arc(track[i - 1], track[i], 8)));
+          (m.getSource('flown') as GeoJSONSource).setData({ type: 'FeatureCollection', features: done });
+          setArrival(track[i]);
+          await wait(1800, signal);
+          setArrival(null);
+        }
+        if (!signal.aborted) setScene({ flying: false });
+      })();
+      return () => {
+        ctl.abort();
+        setArrival(null);
+        if (map.current) { m.stop(); (m.getSource('flown') as GeoJSONSource).setData(none); overview(); }
+      };
+    }
     const plane = new Marker({ element: planeElement(), rotationAlignment: 'map', pitchAlignment: 'map' });
     const flown = m.getSource('flown') as GeoJSONSource;
     const done: Feature[] = [];
@@ -236,7 +337,10 @@ export default function Globe() {
 
   return (
     <div className="globe">
-      <div ref={box} className="globe-map" role="img" aria-label={cities.length ? `Trajet : ${path.map((c) => c.name).join(', ')}` : 'Globe terrestre'} />
+      <div ref={box} className="globe-map" role="img" aria-label={cities.length ? `${detail ? 'Carte' : 'Trajet'} : ${(detail ? cities : path).map((c) => c.name).join(', ')}` : 'Globe terrestre'} />
+      {detail && !failed && (
+        <p className="map-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>, <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a>, <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a></p>
+      )}
       {failed && <p className="globe-off">Le globe a besoin de WebGL, indisponible sur ce navigateur.</p>}
       {flying && <button className="secondary stop-flight" onClick={() => setScene({ flying: false })}><Icon name="stop" />Arrêter</button>}
       {arrival && (

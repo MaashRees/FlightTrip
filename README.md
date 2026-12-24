@@ -4,7 +4,22 @@ FlightTrip aide à préparer un voyage à plusieurs étapes (tour du monde, ann�
 
 Les prix viennent de l'[accès officiel de Kiwi.com](https://www.kiwi.com/en/pages/mcp/) (`https://mcp.kiwi.com`), public et sans clé. Il est prévu pour les assistants et Kiwi ne publie pas de conditions pour d'autres usages : garder de petits volumes, et demander leur accord (affiliates@kiwi.com) avant une ouverture au grand public.
 
-## Ce qui marche
+## Carnets de route
+
+Un carnet prépare un voyage jour par jour, avec ou sans vols, avec ou sans dates. Une étape dure un jour ou plusieurs mois.
+
+- Modèle « Tour de l'Islande » : 11 jours, 42 lieux avec photos
+- Carte routière détaillée, survol du parcours, itinéraire réel ouvert dans Google Maps
+- Recherche de lieux, et exploration de ce qui est connu à 10, 30 ou 80 km d'une étape
+- Notes, nuits, lieux vus, liste de préparation, budget total, par personne et par jour
+- Partage par fichier : c'est aussi le moyen de passer un carnet d'un appareil à l'autre
+- Textes toujours lisibles sans réseau ; photos à télécharger d'un bouton ; carte lisible dans les zones déjà vues
+
+Un voyage en avion se transforme en carnet depuis sa page.
+
+**Ne pas mettre de carnet personnel dans ce dépôt** : il est public. Le fichier partagé contient dates, notes et budget.
+
+## Voyages en avion
 
 - Recherche parmi 31 000 villes, en français et sans se soucier des accents
 - Étapes à réordonner au doigt ou au clavier, nuits par étape, retour au départ
@@ -16,7 +31,7 @@ Les prix viennent de l'[accès officiel de Kiwi.com](https://www.kiwi.com/en/pag
 - Installation sur l'écran d'accueil et consultation hors ligne des voyages enregistrés
 - Mode clair et mode sombre
 
-Les voyages sont enregistrés dans le navigateur : ils ne passent pas d'un appareil à l'autre.
+Les voyages et les carnets sont enregistrés dans le navigateur, pas sur le serveur.
 
 ## Déploiement sur Coolify
 
@@ -59,10 +74,10 @@ python -m pytest
 ```
 api/     FastAPI : villes, ordre des étapes, prix, et envoi de l'application compilée
 web/     React, TypeScript, Vite, MapLibre
-tools/   Reconstruction de la base des villes
+tools/   Reconstruction de la base des villes et du modèle Islande
 tests/   Tests de l'API
 ```
 
 ## Sources
 
-Villes : [GeoNames](https://www.geonames.org/) (CC BY 4.0). Choix des photos : Wikidata (CC0). Photos : Wikimedia Commons, auteur et licence affichés sous chaque image. Aéroports : OurAirports. Pays et côtes : Natural Earth. Police : B612 (OFL).
+Villes : [GeoNames](https://www.geonames.org/) (CC BY 4.0). Choix des photos : Wikidata (CC0). Photos : Wikimedia Commons, auteur et licence affichés sous chaque image. Aéroports : OurAirports. Pays et côtes : Natural Earth. Lieux des carnets : [Wikipédia](https://fr.wikipedia.org/) (CC BY-SA 4.0), interrogée directement par le navigateur. Carte des carnets : [OpenFreeMap](https://openfreemap.org/), © OpenMapTiles, données © OpenStreetMap (ODbL). Police : B612 (OFL).

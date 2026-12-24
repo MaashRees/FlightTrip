@@ -1,0 +1,753 @@
+{
+ "name": "Tour de l’Islande",
+ "people": 1,
+ "start": null,
+ "steps": [
+  {
+   "title": "Cercle d’Or",
+   "days": 1,
+   "note": "Van récupéré, grandes courses, puis la faille de Þingvellir dans la lumière du soir.",
+   "night": "Camping Skjól",
+   "places": [
+    {
+     "name": "Þingvellir",
+     "lat": 64.2583,
+     "lng": -21.1249,
+     "note": "La faille entre deux plaques, à parcourir à pied.",
+     "photo": {
+      "file": "Almannagjá gorge at Þingvellir National Park.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ee/Almannagj%C3%A1_gorge_at_%C3%9Eingvellir_National_Park.jpg/500px-Almannagj%C3%A1_gorge_at_%C3%9Eingvellir_National_Park.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ee/Almannagj%C3%A1_gorge_at_%C3%9Eingvellir_National_Park.jpg/960px-Almannagj%C3%A1_gorge_at_%C3%9Eingvellir_National_Park.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/e/ee/Almannagj%C3%A1_gorge_at_%C3%9Eingvellir_National_Park.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Almannagj%C3%A1_gorge_at_%C3%9Eingvellir_National_Park.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Silfra",
+     "lat": 64.2543,
+     "lng": -21.118,
+     "note": "Snorkeling dans une eau limpide à 2 °C.",
+     "photo": {
+      "file": "Cañón Silfra, Parque Nacional de Þingvellir, Suðurland, Islandia, 2014-08-16, DD 055.JPG",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a3/Ca%C3%B1%C3%B3n_Silfra%2C_Parque_Nacional_de_%C3%9Eingvellir%2C_Su%C3%B0urland%2C_Islandia%2C_2014-08-16%2C_DD_055.JPG/500px-Ca%C3%B1%C3%B3n_Silfra%2C_Parque_Nacional_de_%C3%9Eingvellir%2C_Su%C3%B0urland%2C_Islandia%2C_2014-08-16%2C_DD_055.JPG",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a3/Ca%C3%B1%C3%B3n_Silfra%2C_Parque_Nacional_de_%C3%9Eingvellir%2C_Su%C3%B0urland%2C_Islandia%2C_2014-08-16%2C_DD_055.JPG/960px-Ca%C3%B1%C3%B3n_Silfra%2C_Parque_Nacional_de_%C3%9Eingvellir%2C_Su%C3%B0urland%2C_Islandia%2C_2014-08-16%2C_DD_055.JPG",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/a/a3/Ca%C3%B1%C3%B3n_Silfra%2C_Parque_Nacional_de_%C3%9Eingvellir%2C_Su%C3%B0urland%2C_Islandia%2C_2014-08-16%2C_DD_055.JPG",
+      "page": "https://commons.wikimedia.org/wiki/File:Ca%C3%B1%C3%B3n_Silfra%2C_Parque_Nacional_de_%C3%9Eingvellir%2C_Su%C3%B0urland%2C_Islandia%2C_2014-08-16%2C_DD_055.JPG"
+     },
+     "option": true
+    }
+   ]
+  },
+  {
+   "title": "Cascades du sud",
+   "days": 1,
+   "note": "La grosse journée : jets d’eau, cascades turquoise, déjeuner dans une serre.",
+   "night": "Camping de Vík",
+   "places": [
+    {
+     "name": "Strokkur",
+     "lat": 64.3129,
+     "lng": -20.301,
+     "note": "Un geyser qui jaillit toutes les 5 à 10 minutes.",
+     "photo": null,
+     "option": false
+    },
+    {
+     "name": "Gullfoss",
+     "lat": 64.3261,
+     "lng": -20.1211,
+     "note": "La grande chute en deux paliers.",
+     "photo": {
+      "file": "Gullfoss, Suðurland, Islandia, 2014-08-16, DD 119.JPG",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/81/Gullfoss%2C_Su%C3%B0urland%2C_Islandia%2C_2014-08-16%2C_DD_119.JPG/500px-Gullfoss%2C_Su%C3%B0urland%2C_Islandia%2C_2014-08-16%2C_DD_119.JPG",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/81/Gullfoss%2C_Su%C3%B0urland%2C_Islandia%2C_2014-08-16%2C_DD_119.JPG/960px-Gullfoss%2C_Su%C3%B0urland%2C_Islandia%2C_2014-08-16%2C_DD_119.JPG",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/8/81/Gullfoss%2C_Su%C3%B0urland%2C_Islandia%2C_2014-08-16%2C_DD_119.JPG",
+      "page": "https://commons.wikimedia.org/wiki/File:Gullfoss%2C_Su%C3%B0urland%2C_Islandia%2C_2014-08-16%2C_DD_119.JPG"
+     },
+     "option": false
+    },
+    {
+     "name": "Friðheimar",
+     "lat": 64.1774,
+     "lng": -20.4445,
+     "note": "Soupe de tomates au milieu des plants, sous serre. Table à réserver.",
+     "photo": {
+      "file": "Iceland - 2017-02-22 - Friðheimar Greenhouse - 3661.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Iceland_-_2017-02-22_-_Fri%C3%B0heimar_Greenhouse_-_3661.jpg/500px-Iceland_-_2017-02-22_-_Fri%C3%B0heimar_Greenhouse_-_3661.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Iceland_-_2017-02-22_-_Fri%C3%B0heimar_Greenhouse_-_3661.jpg/960px-Iceland_-_2017-02-22_-_Fri%C3%B0heimar_Greenhouse_-_3661.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/5/5b/Iceland_-_2017-02-22_-_Fri%C3%B0heimar_Greenhouse_-_3661.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Iceland_-_2017-02-22_-_Fri%C3%B0heimar_Greenhouse_-_3661.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Brúarfoss",
+     "lat": 64.2642,
+     "lng": -20.5158,
+     "note": "L’eau bleu vif du petit canyon.",
+     "photo": {
+      "file": "Brúarfoss, 2026 01.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b0/Br%C3%BAarfoss%2C_2026_01.jpg/500px-Br%C3%BAarfoss%2C_2026_01.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b0/Br%C3%BAarfoss%2C_2026_01.jpg/960px-Br%C3%BAarfoss%2C_2026_01.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/b/b0/Br%C3%BAarfoss%2C_2026_01.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Br%C3%BAarfoss%2C_2026_01.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Kerið",
+     "lat": 64.041,
+     "lng": -20.8846,
+     "note": "Cratère rouge et son lac turquoise.",
+     "photo": {
+      "file": "Crater volcánico Kerið, Suðurland, Islandia, 2014-08-16, DD 151.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/07/Crater_volc%C3%A1nico_Keri%C3%B0%2C_Su%C3%B0urland%2C_Islandia%2C_2014-08-16%2C_DD_151.jpg/500px-Crater_volc%C3%A1nico_Keri%C3%B0%2C_Su%C3%B0urland%2C_Islandia%2C_2014-08-16%2C_DD_151.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/07/Crater_volc%C3%A1nico_Keri%C3%B0%2C_Su%C3%B0urland%2C_Islandia%2C_2014-08-16%2C_DD_151.jpg/960px-Crater_volc%C3%A1nico_Keri%C3%B0%2C_Su%C3%B0urland%2C_Islandia%2C_2014-08-16%2C_DD_151.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/0/07/Crater_volc%C3%A1nico_Keri%C3%B0%2C_Su%C3%B0urland%2C_Islandia%2C_2014-08-16%2C_DD_151.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Crater_volc%C3%A1nico_Keri%C3%B0%2C_Su%C3%B0urland%2C_Islandia%2C_2014-08-16%2C_DD_151.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Seljalandsfoss",
+     "lat": 63.6158,
+     "lng": -19.9928,
+     "note": "On passe derrière la chute. Gljúfrabúi, sa voisine, se cache dans une faille.",
+     "photo": {
+      "file": "Seljalandsfoss Waterfall, Iceland, 20240720 1522 3138.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/10/Seljalandsfoss_Waterfall%2C_Iceland%2C_20240720_1522_3138.jpg/500px-Seljalandsfoss_Waterfall%2C_Iceland%2C_20240720_1522_3138.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/10/Seljalandsfoss_Waterfall%2C_Iceland%2C_20240720_1522_3138.jpg/960px-Seljalandsfoss_Waterfall%2C_Iceland%2C_20240720_1522_3138.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/1/10/Seljalandsfoss_Waterfall%2C_Iceland%2C_20240720_1522_3138.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Seljalandsfoss_Waterfall%2C_Iceland%2C_20240720_1522_3138.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Skógafoss",
+     "lat": 63.5297,
+     "lng": -19.5139,
+     "note": "60 m de chute, arc-en-ciel si le soleil sort.",
+     "photo": {
+      "file": "Skógafoss July 2014.JPG",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/98/Sk%C3%B3gafoss_July_2014.JPG/500px-Sk%C3%B3gafoss_July_2014.JPG",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/98/Sk%C3%B3gafoss_July_2014.JPG/960px-Sk%C3%B3gafoss_July_2014.JPG",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/9/98/Sk%C3%B3gafoss_July_2014.JPG",
+      "page": "https://commons.wikimedia.org/wiki/File:Sk%C3%B3gafoss_July_2014.JPG"
+     },
+     "option": false
+    },
+    {
+     "name": "Épave du DC-3",
+     "lat": 63.4591,
+     "lng": -19.3648,
+     "note": "La carcasse d’avion sur le sable noir de Sólheimasandur.",
+     "photo": {
+      "file": "Sólheimasandur Plane Wreck, South Iceland (37868592326) (3).jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/S%C3%B3lheimasandur_Plane_Wreck%2C_South_Iceland_%2837868592326%29_%283%29.jpg/500px-S%C3%B3lheimasandur_Plane_Wreck%2C_South_Iceland_%2837868592326%29_%283%29.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/S%C3%B3lheimasandur_Plane_Wreck%2C_South_Iceland_%2837868592326%29_%283%29.jpg/960px-S%C3%B3lheimasandur_Plane_Wreck%2C_South_Iceland_%2837868592326%29_%283%29.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/0/01/S%C3%B3lheimasandur_Plane_Wreck%2C_South_Iceland_%2837868592326%29_%283%29.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:S%C3%B3lheimasandur_Plane_Wreck%2C_South_Iceland_%2837868592326%29_%283%29.jpg"
+     },
+     "option": false
+    }
+   ]
+  },
+  {
+   "title": "Sable noir et canyon",
+   "days": 1,
+   "note": "Orgues basaltiques, macareux sur les falaises, canyon moussu et champ de lave.",
+   "night": "Camping de Skaftafell",
+   "places": [
+    {
+     "name": "Reynisfjara",
+     "lat": 63.4044,
+     "lng": -19.0453,
+     "note": "Plage noire et colonnes de basalte. Ne jamais tourner le dos aux vagues.",
+     "photo": {
+      "file": "Reynisfjara and Reynisdrangar, Iceland.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/Reynisfjara_and_Reynisdrangar%2C_Iceland.jpg/500px-Reynisfjara_and_Reynisdrangar%2C_Iceland.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/Reynisfjara_and_Reynisdrangar%2C_Iceland.jpg/960px-Reynisfjara_and_Reynisdrangar%2C_Iceland.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/5/52/Reynisfjara_and_Reynisdrangar%2C_Iceland.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Reynisfjara_and_Reynisdrangar%2C_Iceland.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Dyrhólaey",
+     "lat": 63.3997,
+     "lng": -19.1264,
+     "note": "L’arche de roche et les macareux en saison.",
+     "photo": {
+      "file": "Natural arch at Dyrhólaey, Iceland, 20240720 1026 2894.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6a/Natural_arch_at_Dyrh%C3%B3laey%2C_Iceland%2C_20240720_1026_2894.jpg/500px-Natural_arch_at_Dyrh%C3%B3laey%2C_Iceland%2C_20240720_1026_2894.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6a/Natural_arch_at_Dyrh%C3%B3laey%2C_Iceland%2C_20240720_1026_2894.jpg/960px-Natural_arch_at_Dyrh%C3%B3laey%2C_Iceland%2C_20240720_1026_2894.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/6/6a/Natural_arch_at_Dyrh%C3%B3laey%2C_Iceland%2C_20240720_1026_2894.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Natural_arch_at_Dyrh%C3%B3laey%2C_Iceland%2C_20240720_1026_2894.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Hjörleifshöfði",
+     "lat": 63.4175,
+     "lng": -18.7433,
+     "note": "Le rocher isolé et la grotte Yoda.",
+     "photo": {
+      "file": "Hjörleifshöfði (cropped).jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/Hj%C3%B6rleifsh%C3%B6f%C3%B0i_%28cropped%29.jpg/500px-Hj%C3%B6rleifsh%C3%B6f%C3%B0i_%28cropped%29.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/Hj%C3%B6rleifsh%C3%B6f%C3%B0i_%28cropped%29.jpg/960px-Hj%C3%B6rleifsh%C3%B6f%C3%B0i_%28cropped%29.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/7/71/Hj%C3%B6rleifsh%C3%B6f%C3%B0i_%28cropped%29.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Hj%C3%B6rleifsh%C3%B6f%C3%B0i_%28cropped%29.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Eldhraun",
+     "lat": 63.6999,
+     "lng": -18.2675,
+     "note": "Mer de lave couverte d’une mousse épaisse.",
+     "photo": {
+      "file": "Eldhraun, summer 2024 07.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/Eldhraun%2C_summer_2024_07.jpg/500px-Eldhraun%2C_summer_2024_07.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/Eldhraun%2C_summer_2024_07.jpg/960px-Eldhraun%2C_summer_2024_07.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/d/d2/Eldhraun%2C_summer_2024_07.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Eldhraun%2C_summer_2024_07.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Fjaðrárgljúfur",
+     "lat": 63.7713,
+     "lng": -18.1719,
+     "note": "Le canyon vert qu’on longe par le haut.",
+     "photo": {
+      "file": "Fjaðrárgljúfur 03.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f8/Fja%C3%B0r%C3%A1rglj%C3%BAfur_03.jpg/500px-Fja%C3%B0r%C3%A1rglj%C3%BAfur_03.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f8/Fja%C3%B0r%C3%A1rglj%C3%BAfur_03.jpg/960px-Fja%C3%B0r%C3%A1rglj%C3%BAfur_03.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/f/f8/Fja%C3%B0r%C3%A1rglj%C3%BAfur_03.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Fja%C3%B0r%C3%A1rglj%C3%BAfur_03.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Svartifoss",
+     "lat": 64.0277,
+     "lng": -16.9752,
+     "note": "Cascade encadrée de colonnes noires.",
+     "photo": {
+      "file": "038 Svartifoss waterfall (Iceland) Photo by Giles Laurent.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/94/038_Svartifoss_waterfall_%28Iceland%29_Photo_by_Giles_Laurent.jpg/500px-038_Svartifoss_waterfall_%28Iceland%29_Photo_by_Giles_Laurent.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/94/038_Svartifoss_waterfall_%28Iceland%29_Photo_by_Giles_Laurent.jpg/960px-038_Svartifoss_waterfall_%28Iceland%29_Photo_by_Giles_Laurent.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/9/94/038_Svartifoss_waterfall_%28Iceland%29_Photo_by_Giles_Laurent.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:038_Svartifoss_waterfall_%28Iceland%29_Photo_by_Giles_Laurent.jpg"
+     },
+     "option": false
+    }
+   ]
+  },
+  {
+   "title": "Journée glace",
+   "days": 1,
+   "note": "Crampons aux pieds sur le glacier, puis les icebergs qui dérivent vers la mer.",
+   "night": "Camping de Höfn",
+   "places": [
+    {
+     "name": "Randonnée sur glacier",
+     "lat": 64.0166,
+     "lng": -16.9672,
+     "note": "Sortie guidée au départ de Skaftafell, crampons fournis. À réserver.",
+     "photo": null,
+     "option": false
+    },
+    {
+     "name": "Svínafellsjökull",
+     "lat": 64.0199,
+     "lng": -16.8235,
+     "note": "Langue de glacier crevassée, près de Skaftafell.",
+     "photo": {
+      "file": "Svínafellsjökull 01.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Sv%C3%ADnafellsj%C3%B6kull_01.jpg/500px-Sv%C3%ADnafellsj%C3%B6kull_01.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Sv%C3%ADnafellsj%C3%B6kull_01.jpg/960px-Sv%C3%ADnafellsj%C3%B6kull_01.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/0/0c/Sv%C3%ADnafellsj%C3%B6kull_01.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Sv%C3%ADnafellsj%C3%B6kull_01.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Jökulsárlón",
+     "lat": 64.0703,
+     "lng": -16.2117,
+     "note": "Les icebergs bleus, à voir du bord ou en bateau.",
+     "photo": {
+      "file": "037 Icebergs at Jökulsárlón (Iceland) Photo by Giles Laurent.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/037_Icebergs_at_J%C3%B6kuls%C3%A1rl%C3%B3n_%28Iceland%29_Photo_by_Giles_Laurent.jpg/500px-037_Icebergs_at_J%C3%B6kuls%C3%A1rl%C3%B3n_%28Iceland%29_Photo_by_Giles_Laurent.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/037_Icebergs_at_J%C3%B6kuls%C3%A1rl%C3%B3n_%28Iceland%29_Photo_by_Giles_Laurent.jpg/960px-037_Icebergs_at_J%C3%B6kuls%C3%A1rl%C3%B3n_%28Iceland%29_Photo_by_Giles_Laurent.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/e/e1/037_Icebergs_at_J%C3%B6kuls%C3%A1rl%C3%B3n_%28Iceland%29_Photo_by_Giles_Laurent.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:037_Icebergs_at_J%C3%B6kuls%C3%A1rl%C3%B3n_%28Iceland%29_Photo_by_Giles_Laurent.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Diamond Beach",
+     "lat": 64.0427,
+     "lng": -16.1824,
+     "note": "Blocs de glace posés sur le sable noir.",
+     "photo": {
+      "file": "Jökusarlon Diamond Beach - 35443306746.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2d/J%C3%B6kusarlon_Diamond_Beach_-_35443306746.jpg/500px-J%C3%B6kusarlon_Diamond_Beach_-_35443306746.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2d/J%C3%B6kusarlon_Diamond_Beach_-_35443306746.jpg/960px-J%C3%B6kusarlon_Diamond_Beach_-_35443306746.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/2/2d/J%C3%B6kusarlon_Diamond_Beach_-_35443306746.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:J%C3%B6kusarlon_Diamond_Beach_-_35443306746.jpg"
+     },
+     "option": false
+    }
+   ]
+  },
+  {
+   "title": "Kayak et Vestrahorn",
+   "days": 1,
+   "note": "Pagayer entre les icebergs, puis la montagne en dents de scie au bord de la plage.",
+   "night": "Camping de Djúpivogur",
+   "places": [
+    {
+     "name": "Kayak à Heinabergslón",
+     "lat": 64.2982,
+     "lng": -15.6805,
+     "note": "Sortie guidée sur une lagune glaciaire, au calme. À réserver.",
+     "photo": {
+      "file": "2022-05-28 13-21-39 Heinabergslón and Heinabergsjökull.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8f/2022-05-28_13-21-39_Heinabergsl%C3%B3n_and_Heinabergsj%C3%B6kull.jpg/500px-2022-05-28_13-21-39_Heinabergsl%C3%B3n_and_Heinabergsj%C3%B6kull.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8f/2022-05-28_13-21-39_Heinabergsl%C3%B3n_and_Heinabergsj%C3%B6kull.jpg/960px-2022-05-28_13-21-39_Heinabergsl%C3%B3n_and_Heinabergsj%C3%B6kull.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/8/8f/2022-05-28_13-21-39_Heinabergsl%C3%B3n_and_Heinabergsj%C3%B6kull.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:2022-05-28_13-21-39_Heinabergsl%C3%B3n_and_Heinabergsj%C3%B6kull.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Hoffell",
+     "lat": 64.397,
+     "lng": -15.3371,
+     "note": "Petits bains chauds près du glacier.",
+     "photo": {
+      "file": "2022-05-28 18-07-40 Island - Hoffell 114.5.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9f/2022-05-28_18-07-40_Island_-_Hoffell_114.5.jpg/500px-2022-05-28_18-07-40_Island_-_Hoffell_114.5.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9f/2022-05-28_18-07-40_Island_-_Hoffell_114.5.jpg/960px-2022-05-28_18-07-40_Island_-_Hoffell_114.5.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/9/9f/2022-05-28_18-07-40_Island_-_Hoffell_114.5.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:2022-05-28_18-07-40_Island_-_Hoffell_114.5.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Vestrahorn et Stokksnes",
+     "lat": 64.244,
+     "lng": -14.9672,
+     "note": "Les dunes noires et le reflet de la montagne.",
+     "photo": {
+      "file": "Vestrahorn and Stokksnes beach in Iceland.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/65/Vestrahorn_and_Stokksnes_beach_in_Iceland.jpg/500px-Vestrahorn_and_Stokksnes_beach_in_Iceland.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/65/Vestrahorn_and_Stokksnes_beach_in_Iceland.jpg/960px-Vestrahorn_and_Stokksnes_beach_in_Iceland.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/6/65/Vestrahorn_and_Stokksnes_beach_in_Iceland.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vestrahorn_and_Stokksnes_beach_in_Iceland.jpg"
+     },
+     "option": false
+    }
+   ]
+  },
+  {
+   "title": "Fjords de l’Est",
+   "days": 1,
+   "note": "Route côtière lente, village coloré, bains flottants le soir.",
+   "night": "Camping d’Egilsstaðir",
+   "places": [
+    {
+     "name": "Seyðisfjörður",
+     "lat": 65.2631,
+     "lng": -14.0089,
+     "note": "La rue arc-en-ciel et l’église bleue au fond du fjord.",
+     "photo": {
+      "file": "Seyðisfjörður church 1.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/da/Sey%C3%B0isfj%C3%B6r%C3%B0ur_church_1.jpg/500px-Sey%C3%B0isfj%C3%B6r%C3%B0ur_church_1.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/da/Sey%C3%B0isfj%C3%B6r%C3%B0ur_church_1.jpg/960px-Sey%C3%B0isfj%C3%B6r%C3%B0ur_church_1.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/d/da/Sey%C3%B0isfj%C3%B6r%C3%B0ur_church_1.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Sey%C3%B0isfj%C3%B6r%C3%B0ur_church_1.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Vök Baths",
+     "lat": 65.3031,
+     "lng": -14.4474,
+     "note": "Bassins chauds qui flottent sur le lac.",
+     "photo": null,
+     "option": false
+    }
+   ]
+  },
+  {
+   "title": "Basalte et chutes du nord",
+   "days": 1,
+   "note": "Colonnes de basalte, chute grondante, sol qui fume.",
+   "night": "Camping Vogar, Mývatn",
+   "places": [
+    {
+     "name": "Stuðlagil",
+     "lat": 65.1623,
+     "lng": -15.3081,
+     "note": "Canyon de colonnes et rivière turquoise.",
+     "photo": {
+      "file": "Stuðlagil Canyon 2.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Stu%C3%B0lagil_Canyon_2.jpg/500px-Stu%C3%B0lagil_Canyon_2.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Stu%C3%B0lagil_Canyon_2.jpg/960px-Stu%C3%B0lagil_Canyon_2.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/4/4a/Stu%C3%B0lagil_Canyon_2.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Stu%C3%B0lagil_Canyon_2.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Dettifoss",
+     "lat": 65.8144,
+     "lng": -16.3844,
+     "note": "Une chute grise et brute, parmi les plus puissantes d’Europe.",
+     "photo": {
+      "file": "Dettifoss Waterfall, Iceland, 20240716 1514 1598.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e8/Dettifoss_Waterfall%2C_Iceland%2C_20240716_1514_1598.jpg/500px-Dettifoss_Waterfall%2C_Iceland%2C_20240716_1514_1598.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e8/Dettifoss_Waterfall%2C_Iceland%2C_20240716_1514_1598.jpg/960px-Dettifoss_Waterfall%2C_Iceland%2C_20240716_1514_1598.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/e/e8/Dettifoss_Waterfall%2C_Iceland%2C_20240716_1514_1598.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Dettifoss_Waterfall%2C_Iceland%2C_20240716_1514_1598.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Hverir",
+     "lat": 65.6411,
+     "lng": -16.8091,
+     "note": "Fumerolles et boue qui bouillonne. Rester sur les chemins.",
+     "photo": {
+      "file": "Námafjall Hverir.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/dc/N%C3%A1mafjall_Hverir.jpg/500px-N%C3%A1mafjall_Hverir.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/dc/N%C3%A1mafjall_Hverir.jpg/960px-N%C3%A1mafjall_Hverir.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/d/dc/N%C3%A1mafjall_Hverir.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:N%C3%A1mafjall_Hverir.jpg"
+     },
+     "option": false
+    }
+   ]
+  },
+  {
+   "title": "Mývatn et Akureyri",
+   "days": 1,
+   "note": "La journée volcans : cratère, labyrinthe de lave, lagon face au lac.",
+   "night": "Camping Hamrar, Akureyri",
+   "places": [
+    {
+     "name": "Hverfjall",
+     "lat": 65.6019,
+     "lng": -16.8822,
+     "note": "Une courte montée jusqu’au bord du cratère.",
+     "photo": {
+      "file": "Hverfjall July 2014.JPG",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9b/Hverfjall_July_2014.JPG/500px-Hverfjall_July_2014.JPG",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9b/Hverfjall_July_2014.JPG/960px-Hverfjall_July_2014.JPG",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/9/9b/Hverfjall_July_2014.JPG",
+      "page": "https://commons.wikimedia.org/wiki/File:Hverfjall_July_2014.JPG"
+     },
+     "option": false
+    },
+    {
+     "name": "Dimmuborgir",
+     "lat": 65.5903,
+     "lng": -16.8994,
+     "note": "Tours et arches de lave figée.",
+     "photo": {
+      "file": "Dimmuborgir lava field, Iceland, 20240716 1314 1462.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/57/Dimmuborgir_lava_field%2C_Iceland%2C_20240716_1314_1462.jpg/500px-Dimmuborgir_lava_field%2C_Iceland%2C_20240716_1314_1462.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/57/Dimmuborgir_lava_field%2C_Iceland%2C_20240716_1314_1462.jpg/960px-Dimmuborgir_lava_field%2C_Iceland%2C_20240716_1314_1462.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/5/57/Dimmuborgir_lava_field%2C_Iceland%2C_20240716_1314_1462.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Dimmuborgir_lava_field%2C_Iceland%2C_20240716_1314_1462.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Bains de Mývatn",
+     "lat": 65.6346,
+     "lng": -16.8568,
+     "note": "Eau bleu laiteux, vue sur le lac.",
+     "photo": {
+      "file": "Myvatn Nature Baths by Bruce McAdam.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/fc/Myvatn_Nature_Baths_by_Bruce_McAdam.jpg/500px-Myvatn_Nature_Baths_by_Bruce_McAdam.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/fc/Myvatn_Nature_Baths_by_Bruce_McAdam.jpg/960px-Myvatn_Nature_Baths_by_Bruce_McAdam.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/f/fc/Myvatn_Nature_Baths_by_Bruce_McAdam.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Myvatn_Nature_Baths_by_Bruce_McAdam.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Goðafoss",
+     "lat": 65.6828,
+     "lng": -17.5506,
+     "note": "La chute des dieux, en fer à cheval.",
+     "photo": {
+      "file": "Goðafoss Waterfall, Iceland, 20240716 0921 1217.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/92/Go%C3%B0afoss_Waterfall%2C_Iceland%2C_20240716_0921_1217.jpg/500px-Go%C3%B0afoss_Waterfall%2C_Iceland%2C_20240716_0921_1217.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/92/Go%C3%B0afoss_Waterfall%2C_Iceland%2C_20240716_0921_1217.jpg/960px-Go%C3%B0afoss_Waterfall%2C_Iceland%2C_20240716_0921_1217.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/9/92/Go%C3%B0afoss_Waterfall%2C_Iceland%2C_20240716_0921_1217.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Go%C3%B0afoss_Waterfall%2C_Iceland%2C_20240716_0921_1217.jpg"
+     },
+     "option": false
+    }
+   ]
+  },
+  {
+   "title": "Longue route vers l’ouest",
+   "days": 1,
+   "note": "Grosse journée de route, ponctuée par le rocher-dinosaure et la montagne la plus photographiée du pays.",
+   "night": "Camping de Grundarfjörður",
+   "places": [
+    {
+     "name": "Hvítserkur",
+     "lat": 65.6065,
+     "lng": -20.6356,
+     "note": "Le rocher qui boit dans la mer.",
+     "photo": {
+      "file": "Hvítserkur Sea Stack, Northwestern Region, Iceland, 20240715 1137 0852.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/Hv%C3%ADtserkur_Sea_Stack%2C_Northwestern_Region%2C_Iceland%2C_20240715_1137_0852.jpg/500px-Hv%C3%ADtserkur_Sea_Stack%2C_Northwestern_Region%2C_Iceland%2C_20240715_1137_0852.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/Hv%C3%ADtserkur_Sea_Stack%2C_Northwestern_Region%2C_Iceland%2C_20240715_1137_0852.jpg/960px-Hv%C3%ADtserkur_Sea_Stack%2C_Northwestern_Region%2C_Iceland%2C_20240715_1137_0852.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/e/e1/Hv%C3%ADtserkur_Sea_Stack%2C_Northwestern_Region%2C_Iceland%2C_20240715_1137_0852.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Hv%C3%ADtserkur_Sea_Stack%2C_Northwestern_Region%2C_Iceland%2C_20240715_1137_0852.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Kirkjufell",
+     "lat": 64.9262,
+     "lng": -23.3123,
+     "note": "La montagne et ses petites cascades.",
+     "photo": {
+      "file": "Kirkjufell, Iceland, 20240714 1631 0713.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ea/Kirkjufell%2C_Iceland%2C_20240714_1631_0713.jpg/500px-Kirkjufell%2C_Iceland%2C_20240714_1631_0713.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ea/Kirkjufell%2C_Iceland%2C_20240714_1631_0713.jpg/960px-Kirkjufell%2C_Iceland%2C_20240714_1631_0713.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/e/ea/Kirkjufell%2C_Iceland%2C_20240714_1631_0713.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Kirkjufell%2C_Iceland%2C_20240714_1631_0713.jpg"
+     },
+     "option": false
+    }
+   ]
+  },
+  {
+   "title": "Snæfellsnes et Blue Lagoon",
+   "days": 1,
+   "note": "Plage de galets noirs, église noire, phoques, puis le lagon avant de rendre le van.",
+   "night": "Reykjavík",
+   "places": [
+    {
+     "name": "Djúpalónssandur",
+     "lat": 64.7521,
+     "lng": -23.9032,
+     "note": "Galets noirs polis et restes d’une épave rouillée.",
+     "photo": {
+      "file": "Djúpalónssandur (14453228065).jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/91/Dj%C3%BApal%C3%B3nssandur_%2814453228065%29.jpg/500px-Dj%C3%BApal%C3%B3nssandur_%2814453228065%29.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/91/Dj%C3%BApal%C3%B3nssandur_%2814453228065%29.jpg/960px-Dj%C3%BApal%C3%B3nssandur_%2814453228065%29.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/9/91/Dj%C3%BApal%C3%B3nssandur_%2814453228065%29.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Dj%C3%BApal%C3%B3nssandur_%2814453228065%29.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Lóndrangar",
+     "lat": 64.7324,
+     "lng": -23.7839,
+     "note": "Deux pitons de basalte face à l’océan.",
+     "photo": {
+      "file": "Lóndrangar, Iceland, 20230505 1307 5182.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/90/L%C3%B3ndrangar%2C_Iceland%2C_20230505_1307_5182.jpg/500px-L%C3%B3ndrangar%2C_Iceland%2C_20230505_1307_5182.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/90/L%C3%B3ndrangar%2C_Iceland%2C_20230505_1307_5182.jpg/960px-L%C3%B3ndrangar%2C_Iceland%2C_20230505_1307_5182.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/9/90/L%C3%B3ndrangar%2C_Iceland%2C_20230505_1307_5182.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:L%C3%B3ndrangar%2C_Iceland%2C_20230505_1307_5182.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Búðakirkja",
+     "lat": 64.8217,
+     "lng": -23.384,
+     "note": "La petite église noire au milieu de la lave.",
+     "photo": {
+      "file": "Black Church and Mountains 2021-10-04.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/57/Black_Church_and_Mountains_2021-10-04.jpg/500px-Black_Church_and_Mountains_2021-10-04.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/57/Black_Church_and_Mountains_2021-10-04.jpg/960px-Black_Church_and_Mountains_2021-10-04.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/5/57/Black_Church_and_Mountains_2021-10-04.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Black_Church_and_Mountains_2021-10-04.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Ytri Tunga",
+     "lat": 64.802,
+     "lng": -23.0895,
+     "note": "Phoques sur les rochers à marée basse.",
+     "photo": {
+      "file": "Harbor seals, Ytri Tunga Beach, Iceland, 20240714 1218 1015.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/73/Harbor_seals%2C_Ytri_Tunga_Beach%2C_Iceland%2C_20240714_1218_1015.jpg/500px-Harbor_seals%2C_Ytri_Tunga_Beach%2C_Iceland%2C_20240714_1218_1015.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/73/Harbor_seals%2C_Ytri_Tunga_Beach%2C_Iceland%2C_20240714_1218_1015.jpg/960px-Harbor_seals%2C_Ytri_Tunga_Beach%2C_Iceland%2C_20240714_1218_1015.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/7/73/Harbor_seals%2C_Ytri_Tunga_Beach%2C_Iceland%2C_20240714_1218_1015.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Harbor_seals%2C_Ytri_Tunga_Beach%2C_Iceland%2C_20240714_1218_1015.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Blue Lagoon",
+     "lat": 63.88,
+     "lng": -22.4493,
+     "note": "Eau bleue laiteuse dans la lave. Créneau à réserver, ouverture à vérifier (éruptions voisines).",
+     "photo": {
+      "file": "Blue Lagoon Geothermal Spa, Grindavík, Iceland (37917013312).jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/Blue_Lagoon_Geothermal_Spa%2C_Grindav%C3%ADk%2C_Iceland_%2837917013312%29.jpg/500px-Blue_Lagoon_Geothermal_Spa%2C_Grindav%C3%ADk%2C_Iceland_%2837917013312%29.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/Blue_Lagoon_Geothermal_Spa%2C_Grindav%C3%ADk%2C_Iceland_%2837917013312%29.jpg/960px-Blue_Lagoon_Geothermal_Spa%2C_Grindav%C3%ADk%2C_Iceland_%2837917013312%29.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/4/47/Blue_Lagoon_Geothermal_Spa%2C_Grindav%C3%ADk%2C_Iceland_%2837917013312%29.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Blue_Lagoon_Geothermal_Spa%2C_Grindav%C3%ADk%2C_Iceland_%2837917013312%29.jpg"
+     },
+     "option": false
+    }
+   ]
+  },
+  {
+   "title": "Reykjavík",
+   "days": 1,
+   "note": "Dernière matinée à pied dans la capitale.",
+   "night": "",
+   "places": [
+    {
+     "name": "Hallgrímskirkja",
+     "lat": 64.1418,
+     "lng": -21.9268,
+     "note": "L’église en orgues de basalte et la vue d’en haut.",
+     "photo": {
+      "file": "Hallgrímskirkja, Reykjavík, Iceland, 20230506 1701 5380.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8b/Hallgr%C3%ADmskirkja%2C_Reykjav%C3%ADk%2C_Iceland%2C_20230506_1701_5380.jpg/500px-Hallgr%C3%ADmskirkja%2C_Reykjav%C3%ADk%2C_Iceland%2C_20230506_1701_5380.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8b/Hallgr%C3%ADmskirkja%2C_Reykjav%C3%ADk%2C_Iceland%2C_20230506_1701_5380.jpg/960px-Hallgr%C3%ADmskirkja%2C_Reykjav%C3%ADk%2C_Iceland%2C_20230506_1701_5380.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/8/8b/Hallgr%C3%ADmskirkja%2C_Reykjav%C3%ADk%2C_Iceland%2C_20230506_1701_5380.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Hallgr%C3%ADmskirkja%2C_Reykjav%C3%ADk%2C_Iceland%2C_20230506_1701_5380.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Harpa et Sun Voyager",
+     "lat": 64.1476,
+     "lng": -21.9223,
+     "note": "La salle de verre et le bateau d’acier sur le front de mer.",
+     "photo": {
+      "file": "1990 zum 200-jährigen Jubiläum von Reykjavik wurde die Skulptur Solfar (Sonnenfahrt) enthüllt. 03.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b0/1990_zum_200-j%C3%A4hrigen_Jubil%C3%A4um_von_Reykjavik_wurde_die_Skulptur_Solfar_%28Sonnenfahrt%29_enth%C3%BCllt._03.jpg/500px-1990_zum_200-j%C3%A4hrigen_Jubil%C3%A4um_von_Reykjavik_wurde_die_Skulptur_Solfar_%28Sonnenfahrt%29_enth%C3%BCllt._03.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b0/1990_zum_200-j%C3%A4hrigen_Jubil%C3%A4um_von_Reykjavik_wurde_die_Skulptur_Solfar_%28Sonnenfahrt%29_enth%C3%BCllt._03.jpg/960px-1990_zum_200-j%C3%A4hrigen_Jubil%C3%A4um_von_Reykjavik_wurde_die_Skulptur_Solfar_%28Sonnenfahrt%29_enth%C3%BCllt._03.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/b/b0/1990_zum_200-j%C3%A4hrigen_Jubil%C3%A4um_von_Reykjavik_wurde_die_Skulptur_Solfar_%28Sonnenfahrt%29_enth%C3%BCllt._03.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:1990_zum_200-j%C3%A4hrigen_Jubil%C3%A4um_von_Reykjavik_wurde_die_Skulptur_Solfar_%28Sonnenfahrt%29_enth%C3%BCllt._03.jpg"
+     },
+     "option": false
+    },
+    {
+     "name": "Tunnel de lave Raufarhólshellir",
+     "lat": 63.9397,
+     "lng": -21.4008,
+     "note": "Une heure sous terre dans un tunnel de lave.",
+     "photo": {
+      "file": "Raufarhólshellir, Iceland, 20230502 1203 4152.jpg",
+      "small": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Raufarh%C3%B3lshellir%2C_Iceland%2C_20230502_1203_4152.jpg/500px-Raufarh%C3%B3lshellir%2C_Iceland%2C_20230502_1203_4152.jpg",
+      "large": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Raufarh%C3%B3lshellir%2C_Iceland%2C_20230502_1203_4152.jpg/960px-Raufarh%C3%B3lshellir%2C_Iceland%2C_20230502_1203_4152.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/d/de/Raufarh%C3%B3lshellir%2C_Iceland%2C_20230502_1203_4152.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Raufarh%C3%B3lshellir%2C_Iceland%2C_20230502_1203_4152.jpg"
+     },
+     "option": true
+    }
+   ]
+  }
+ ],
+ "items": [
+  {
+   "text": "Réserver le van ou la voiture",
+   "done": false
+  },
+  {
+   "text": "Réserver le glacier, le kayak et le Blue Lagoon",
+   "done": false
+  },
+  {
+   "text": "Vérifier l’ouverture des campings sur tjalda.is",
+   "done": false
+  },
+  {
+   "text": "Vérifier les routes sur umferdin.is et la météo sur vedur.is",
+   "done": false
+  },
+  {
+   "text": "Sous-vêtements thermiques et polaire",
+   "done": false
+  },
+  {
+   "text": "Veste et pantalon imperméables",
+   "done": false
+  },
+  {
+   "text": "Chaussures de randonnée imperméables",
+   "done": false
+  },
+  {
+   "text": "Bonnet, gants et tour de cou",
+   "done": false
+  },
+  {
+   "text": "Maillot de bain et serviette légère",
+   "done": false
+  },
+  {
+   "text": "Masque de sommeil en été : il fait jour presque toute la nuit",
+   "done": false
+  },
+  {
+   "text": "Chargeur 12 V pour le van",
+   "done": false
+  }
+ ],
+ "costs": [],
+ "credits": {
+  "Almannagjá gorge at Þingvellir National Park.jpg": "Olga Ernst, CC BY-SA 4.0",
+  "Cañón Silfra, Parque Nacional de Þingvellir, Suðurland, Islandia, 2014-08-16, DD 055.JPG": "Diego Delso, CC BY-SA 4.0",
+  "Gullfoss, Suðurland, Islandia, 2014-08-16, DD 119.JPG": "Diego Delso, CC BY-SA 4.0",
+  "Iceland - 2017-02-22 - Friðheimar Greenhouse - 3661.jpg": "Pierre-Selim Huard, CC BY 4.0",
+  "Brúarfoss, 2026 01.jpg": "Syrio, CC BY-SA 4.0",
+  "Crater volcánico Kerið, Suðurland, Islandia, 2014-08-16, DD 151.jpg": "Diego Delso, CC BY-SA 4.0",
+  "Seljalandsfoss Waterfall, Iceland, 20240720 1522 3138.jpg": "Jakub Hałun, CC BY 4.0",
+  "Skógafoss July 2014.JPG": "Martin Falbisoner, CC BY-SA 4.0",
+  "Sólheimasandur Plane Wreck, South Iceland (37868592326) (3).jpg": "sikeri, CC BY 2.0",
+  "Reynisfjara and Reynisdrangar, Iceland.jpg": "Martin Falbisoner, CC BY-SA 4.0",
+  "Natural arch at Dyrhólaey, Iceland, 20240720 1026 2894.jpg": "Jakub Hałun, CC BY 4.0",
+  "Hjörleifshöfði (cropped).jpg": "Patrick Reijnders, CC BY-SA 4.0",
+  "Eldhraun, summer 2024 07.jpg": "Hornstrandir1, CC BY-SA 4.0",
+  "Fjaðrárgljúfur 03.jpg": "Syrio, CC BY-SA 4.0",
+  "038 Svartifoss waterfall (Iceland) Photo by Giles Laurent.jpg": "Giles Laurent, CC BY-SA 4.0",
+  "Svínafellsjökull 01.jpg": "Syrio, CC BY-SA 4.0",
+  "037 Icebergs at Jökulsárlón (Iceland) Photo by Giles Laurent.jpg": "Giles Laurent, CC BY-SA 4.0",
+  "Jökusarlon Diamond Beach - 35443306746.jpg": "salomon10, CC BY 2.0",
+  "2022-05-28 13-21-39 Heinabergslón and Heinabergsjökull.jpg": "Hansueli Krapf, CC BY-SA 4.0",
+  "2022-05-28 18-07-40 Island - Hoffell 114.5.jpg": "Hansueli Krapf, CC BY-SA 4.0",
+  "Vestrahorn and Stokksnes beach in Iceland.jpg": "Daniel Oberhaus, CC BY 4.0",
+  "Seyðisfjörður church 1.jpg": "Saifunny, CC BY-SA 4.0",
+  "Stuðlagil Canyon 2.jpg": "Maxim Bilovitskiy, CC BY 4.0",
+  "Dettifoss Waterfall, Iceland, 20240716 1514 1598.jpg": "Jakub Hałun, CC BY 4.0",
+  "Námafjall Hverir.jpg": "JavierOlivares, CC BY-SA 4.0",
+  "Hverfjall July 2014.JPG": "Martin Falbisoner, CC BY-SA 4.0",
+  "Dimmuborgir lava field, Iceland, 20240716 1314 1462.jpg": "Jakub Hałun, CC BY 4.0",
+  "Myvatn Nature Baths by Bruce McAdam.jpg": "Bruce McAdam, CC BY-SA 2.0",
+  "Goðafoss Waterfall, Iceland, 20240716 0921 1217.jpg": "Jakub Hałun, CC BY 4.0",
+  "Hvítserkur Sea Stack, Northwestern Region, Iceland, 20240715 1137 0852.jpg": "Jakub Hałun, CC BY 4.0",
+  "Kirkjufell, Iceland, 20240714 1631 0713.jpg": "Jakub Hałun, CC BY 4.0",
+  "Djúpalónssandur (14453228065).jpg": "Rob Oo, CC BY 2.0",
+  "Lóndrangar, Iceland, 20230505 1307 5182.jpg": "Jakub Hałun, CC BY-SA 4.0",
+  "Black Church and Mountains 2021-10-04.jpg": "Eric Kilby, CC BY-SA 2.0",
+  "Harbor seals, Ytri Tunga Beach, Iceland, 20240714 1218 1015.jpg": "Jakub Hałun, CC BY 4.0",
+  "Blue Lagoon Geothermal Spa, Grindavík, Iceland (37917013312).jpg": "sikeri, CC BY 2.0",
+  "Hallgrímskirkja, Reykjavík, Iceland, 20230506 1701 5380.jpg": "Jakub Hałun, CC BY-SA 4.0",
+  "1990 zum 200-jährigen Jubiläum von Reykjavik wurde die Skulptur Solfar (Sonnenfahrt) enthüllt. 03.jpg": "Holger Uwe Schmitt, CC BY-SA 4.0",
+  "Raufarhólshellir, Iceland, 20230502 1203 4152.jpg": "Jakub Hałun, CC BY-SA 4.0"
+ }
+}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { AlertToggle } from '../components/AlertToggle';
+import { Credit } from '../components/Credit';
 import { Icon } from '../components/Icon';
 import { Picture } from '../components/Picture';
 import { PriceChart } from '../components/PriceChart';
@@ -8,10 +9,11 @@ import { fetchQuote, photoCredits } from '../lib/api';
 import { country, dayMonth, duration, fullDate, km, plural, price, stopsLabel } from '../lib/format';
 import { distanceKm } from '../lib/geo';
 import { setScene, useScene, useShowOnGlobe } from '../lib/scene';
-import { deleteTrip, patchTrip, useTrips } from '../lib/store';
+import { fromTrip } from '../lib/guide';
+import { deleteTrip, patchTrip, saveGuide, useTrips } from '../lib/store';
 import { addDays, legsOf, nightsOf, quoteMatches, today } from '../lib/trip';
 import { dropAlert } from '../lib/push';
-import type { Photo, Trip } from '../lib/types';
+import type { Trip } from '../lib/types';
 
 export function TripPage({ id }: { id: string }) {
   const trip = useTrips().find((t) => t.id === id);
@@ -127,6 +129,10 @@ function Details({ trip }: { trip: Trip }) {
 
       <div className="actions">
         <Link href={`/voyage/${trip.id}/modifier`} className="secondary"><Icon name="edit" />Modifier</Link>
+        <button className="secondary" onClick={() => {
+          const guide = fromTrip(trip);
+          try { saveGuide(guide); go(`/carnet/${guide.id}`); } catch { setError('Impossible d’enregistrer : le stockage de ce navigateur est plein ou bloqué.'); }
+        }}><Icon name="book" />Créer le carnet de route</button>
         {confirming
           ? <><button className="danger" onClick={() => { dropAlert(trip.id); deleteTrip(trip.id); go('/'); }}>Supprimer définitivement</button><button className="secondary" onClick={() => setConfirming(false)}>Garder</button></>
           : <button className="secondary" onClick={() => setConfirming(true)}><Icon name="trash" />Supprimer</button>}
@@ -134,7 +140,3 @@ function Details({ trip }: { trip: Trip }) {
     </main>
   );
 }
-
-const Credit = ({ photo, text }: { photo: Photo; text?: string }) => (
-  <p className="credit">Photo : <a href={photo.page} target="_blank" rel="noreferrer">{text ?? 'auteur et licence sur Wikimedia Commons'}</a></p>
-);

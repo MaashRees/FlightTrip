@@ -12,7 +12,7 @@ export default defineConfig({
         id: '/',
         name: 'FlightTrip',
         short_name: 'FlightTrip',
-        description: 'Prépare un voyage à plusieurs étapes et suis le prix des vols.',
+        description: 'Prépare un voyage à plusieurs étapes, suis le prix des vols et tiens ton carnet de route.',
         lang: 'fr',
         start_url: '/',
         scope: '/',
@@ -25,7 +25,7 @@ export default defineConfig({
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
           { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
-        shortcuts: [{ name: 'Nouveau voyage', url: '/nouveau' }],
+        shortcuts: [{ name: 'Nouveau voyage', url: '/nouveau' }, { name: 'Nouveau carnet de route', url: '/carnet/nouveau' }],
       },
       workbox: {
         importScripts: ['push.js'],
@@ -38,9 +38,25 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: {
               cacheName: 'photos',
-              expiration: { maxEntries: 120, maxAgeSeconds: 60 * 24 * 3600, purgeOnQuotaError: true },
+              expiration: { maxEntries: 500, maxAgeSeconds: 60 * 24 * 3600, purgeOnQuotaError: true },
               cacheableResponse: { statuses: [200] },
             },
+          },
+          {
+            // Carte des carnets : les zones déjà vues restent lisibles sans réseau
+            urlPattern: ({ url }) => url.hostname === 'tiles.openfreemap.org' && url.pathname !== '/planet',
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'carte',
+              expiration: { maxEntries: 1200, maxAgeSeconds: 90 * 24 * 3600, purgeOnQuotaError: true },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
+            // Contient l'adresse datée des tuiles : la garder évite de changer de version en voyage
+            urlPattern: ({ url }) => url.hostname === 'tiles.openfreemap.org' && url.pathname === '/planet',
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'carte-index', cacheableResponse: { statuses: [200] } },
           },
         ],
       },

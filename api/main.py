@@ -24,7 +24,8 @@ DEMO = os.getenv("PRICE_SOURCE") == "demo"
 CSP = "; ".join([
     "default-src 'self'",
     "img-src 'self' data: blob: https://upload.wikimedia.org",
-    "connect-src 'self' https://upload.wikimedia.org https://commons.wikimedia.org",
+    "connect-src 'self' https://upload.wikimedia.org https://commons.wikimedia.org "
+    "https://fr.wikipedia.org https://tiles.openfreemap.org",
     "style-src 'self' 'unsafe-inline'",  # MapLibre positionne ses marqueurs ainsi
     "worker-src 'self' blob:",
     "object-src 'none'", "base-uri 'self'", "frame-ancestors 'none'",
