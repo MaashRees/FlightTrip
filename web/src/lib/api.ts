@@ -8,7 +8,11 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     if ((e as Error).name === 'AbortError') throw e;
     throw new Error(navigator.onLine ? 'Le serveur ne répond pas. Réessaie dans un instant.' : 'Tu es hors ligne. Reconnecte-toi pour continuer.');
   }
-  if (!res.ok) throw new Error(`Le serveur a refusé la demande (code ${res.status}).`);
+  if (!res.ok) {
+    // 409 : le serveur explique le refus en clair
+    const detail = res.status === 409 ? (await res.json().catch(() => null))?.detail : null;
+    throw new Error(detail ?? `Le serveur a refusé la demande (code ${res.status}).`);
+  }
   return res.json();
 }
 const post = (body: unknown): RequestInit => ({
@@ -23,6 +27,19 @@ export const optimize = (city_ids: number[], round_trip: boolean) =>
 
 export const fetchQuote = (legs: Leg[]) =>
   call<Quote>('/api/quotes', post({
+    legs: legs.map((l) => ({ from_id: l.from.city.id, to_id: l.to.city.id, date: l.date })),
+  }));
+
+export type AlertState = { on: false } | { on: true; name: string; below: number | null; legs: string };
+
+export const alertKey = () => call<{ key: string | null }>('/api/alerts/key');
+export const alertStatus = (endpoint: string, trip_id: string) =>
+  call<AlertState>('/api/alerts/status', post({ endpoint, trip_id }));
+export const alertOff = (endpoint: string, trip_id: string) =>
+  call<AlertState>('/api/alerts/off', post({ endpoint, trip_id }));
+export const alertOn = (sub: PushSubscription, trip_id: string, name: string, legs: Leg[], confirm: boolean) =>
+  call<AlertState>('/api/alerts/on', post({
+    subscription: sub.toJSON(), trip_id, name, confirm,
     legs: legs.map((l) => ({ from_id: l.from.city.id, to_id: l.to.city.id, date: l.date })),
   }));
 

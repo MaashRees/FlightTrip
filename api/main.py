@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from . import demo_prices
+from .alerts import AlertError, Alerts
 from .cities import Cities, fold
 from .geo import haversine_km, length, shortest_order
 from .prices import Prices
@@ -31,12 +32,13 @@ CSP = "; ".join([
 
 cities = Cities()
 prices = Prices(cities.get)
+alerts = Alerts(prices)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     if not DEMO:
-        threading.Thread(target=prices.watch_forever, daemon=True).start()
+        threading.Thread(target=prices.watch_forever, args=(alerts.check,), daemon=True).start()
     yield
 
 
@@ -74,6 +76,28 @@ class LegIn(BaseModel):
 
 class QuoteIn(BaseModel):
     legs: list[LegIn] = Field(min_length=1, max_length=MAX_STOPS)
+
+
+class PushKeys(BaseModel):
+    p256dh: str = Field(max_length=200)
+    auth: str = Field(max_length=100)
+
+
+class Subscription(BaseModel):
+    endpoint: str = Field(max_length=1000)
+    keys: PushKeys
+
+
+class AlertRef(BaseModel):
+    endpoint: str = Field(max_length=1000)
+    trip_id: str = Field(pattern=r"^[\w-]{1,64}$")
+
+
+class AlertIn(QuoteIn):
+    subscription: Subscription
+    trip_id: str = Field(pattern=r"^[\w-]{1,64}$")
+    name: str = Field(min_length=1, max_length=80)
+    confirm: bool = True
 
 
 def city(city_id: int) -> dict:
@@ -114,6 +138,37 @@ def optimize(body: RouteIn):
 def quotes(body: QuoteIn):
     legs = [(city(l.from_id), city(l.to_id), l.date) for l in body.legs]
     return demo_prices.quote(legs, date.today()) if DEMO else prices.quote(legs)
+
+
+@app.get("/api/alerts/key")
+def alert_key():
+    return {"key": None if DEMO else alerts.public_key}
+
+
+@app.post("/api/alerts/status")
+def alert_status(body: AlertRef):
+    return alerts.status(body.endpoint, body.trip_id)
+
+
+@app.post("/api/alerts/on")
+def alert_on(body: AlertIn, request: Request):
+    if DEMO:
+        raise HTTPException(409, "Pas d'alerte sur des prix fictifs.")
+    keys = [(city(l.from_id)["id"], city(l.to_id)["id"], l.date.isoformat()) for l in body.legs]
+    if min(k[2] for k in keys) < date.today().isoformat():
+        raise HTTPException(409, "La date de départ est passée.")
+    # Les services de notification exigent une adresse de contact : celle du site.
+    origin = f"https://{request.url.hostname}"
+    try:
+        return alerts.turn_on(body.subscription.model_dump(), body.trip_id, body.name, keys, origin, body.confirm)
+    except AlertError as e:
+        raise HTTPException(409, str(e)) from e
+
+
+@app.post("/api/alerts/off")
+def alert_off(body: AlertRef):
+    alerts.turn_off(body.endpoint, body.trip_id)
+    return {"on": False}
 
 
 @app.api_route("/api/{rest:path}", methods=["GET", "POST"], include_in_schema=False)

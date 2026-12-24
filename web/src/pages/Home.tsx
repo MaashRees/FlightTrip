@@ -46,7 +46,7 @@ export function Home() {
         </>
       )}
       <Install />
-      <footer>Tes voyages sont enregistrés sur cet appareil. Villes : GeoNames. Photos : Wikimedia Commons.</footer>
+      <footer>Tes voyages sont enregistrés sur cet appareil. Si tu actives une alerte, le serveur garde le nom et les vols du voyage concerné. Villes : GeoNames. Photos : Wikimedia Commons.</footer>
     </main>
   );
 }

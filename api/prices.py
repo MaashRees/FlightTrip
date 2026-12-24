@@ -18,6 +18,7 @@ from . import kiwi
 log = logging.getLogger("uvicorn.error")
 
 FRESH = timedelta(hours=6)       # un prix plus récent est réutilisé tel quel
+RECENT = timedelta(hours=36)     # au-delà, un prix ne peut plus déclencher d'alerte
 WATCH_DAYS = 30                  # un vol n'est plus suivi 30 jours après la dernière visite
 MAX_PER_DAY = int(os.getenv("KIWI_MAX_PER_DAY") or 400)
 FLEX = timedelta(days=3)         # élargissement si aucun vol le jour voulu
@@ -71,6 +72,7 @@ class Prices:
         self.pool = ThreadPoolExecutor(3, thread_name_prefix="kiwi")
         self.busy: dict[tuple, threading.Lock] = {}
         self.count = (date.today(), 0)
+        self.also_watch = set  # vols suivis sans limite de durée (alertes)
 
     def _rows(self, sql: str, args: tuple = ()) -> list[tuple]:
         with self.lock, self.db:
@@ -150,9 +152,19 @@ class Prices:
             "total": sum(l["offer"]["price"] for l in result) if complete else None,
         }
 
+    def total(self, keys: list[tuple]) -> int | None:
+        """Prix du voyage si chaque vol a un prix récent, sinon rien."""
+        offers = [self.latest(key) for key in keys]
+        now = datetime.now(timezone.utc)
+        if any(not o or not o[1] or now - o[0] > RECENT for o in offers):
+            return None
+        return sum(o[1]["price"] for o in offers)
+
     def watch_once(self, pause: float = 5) -> int:
         """Relève une fois par jour les vols demandés récemment."""
         today = date.today()
+        for key in self.also_watch():
+            self._rows("INSERT OR REPLACE INTO watched VALUES (?,?,?,?)", (*key, today.isoformat()))
         self._rows("DELETE FROM watched WHERE flight_day < ? OR last_asked < ?",
                    (today.isoformat(), (today - timedelta(days=WATCH_DAYS)).isoformat()))
         todo = self._rows(
@@ -170,11 +182,14 @@ class Prices:
             time.sleep(pause)
         return done
 
-    def watch_forever(self) -> None:
+    def watch_forever(self, then) -> None:
+        """Chaque heure : relève ce qui manque aujourd'hui, puis appelle `then` (les alertes)."""
         while True:
             time.sleep(3600)
             try:
                 if done := self.watch_once():
                     log.info("Suivi des prix : %s vols relevés", done)
+                if sent := then():
+                    log.info("Alertes : %s notifications envoyées", sent)
             except Exception:
                 log.exception("Suivi des prix")

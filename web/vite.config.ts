@@ -28,6 +28,7 @@ export default defineConfig({
         shortcuts: [{ name: 'Nouveau voyage', url: '/nouveau' }],
       },
       workbox: {
+        importScripts: ['push.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallbackDenylist: [/^\/api\//],

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'wouter';
+import { AlertToggle } from '../components/AlertToggle';
 import { Icon } from '../components/Icon';
 import { Picture } from '../components/Picture';
 import { PriceChart } from '../components/PriceChart';
@@ -9,6 +10,7 @@ import { distanceKm } from '../lib/geo';
 import { setScene, useScene, useShowOnGlobe } from '../lib/scene';
 import { deleteTrip, patchTrip, useTrips } from '../lib/store';
 import { addDays, legsOf, nightsOf, quoteMatches, today } from '../lib/trip';
+import { dropAlert } from '../lib/push';
 import type { Photo, Trip } from '../lib/types';
 
 export function TripPage({ id }: { id: string }) {
@@ -79,6 +81,7 @@ function Details({ trip }: { trip: Trip }) {
                 </p>
               </>
             ) : quote.total !== null && <p className="note">Le suivi commence aujourd’hui : la courbe apparaîtra dès demain.</p>}
+            {!quote.demo && !past && <AlertToggle trip={trip} legs={legs} signature={signature} />}
             {!quote.demo && <p className="note">Prix les plus bas trouvés sur Kiwi.com pour un adulte.{quote.legs.some((l) => l.offer && !l.offer.cabin_bag) && ' Certains ne comprennent qu’un petit sac, sans bagage cabine.'} Vérifie toujours le prix avant de réserver.</p>}
           </>
         ) : !error && <p className="note">Recherche des vols, quelques secondes…</p>}
@@ -125,7 +128,7 @@ function Details({ trip }: { trip: Trip }) {
       <div className="actions">
         <Link href={`/voyage/${trip.id}/modifier`} className="secondary"><Icon name="edit" />Modifier</Link>
         {confirming
-          ? <><button className="danger" onClick={() => { deleteTrip(trip.id); go('/'); }}>Supprimer définitivement</button><button className="secondary" onClick={() => setConfirming(false)}>Garder</button></>
+          ? <><button className="danger" onClick={() => { dropAlert(trip.id); deleteTrip(trip.id); go('/'); }}>Supprimer définitivement</button><button className="secondary" onClick={() => setConfirming(false)}>Garder</button></>
           : <button className="secondary" onClick={() => setConfirming(true)}><Icon name="trash" />Supprimer</button>}
       </div>
     </main>

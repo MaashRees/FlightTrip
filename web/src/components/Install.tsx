@@ -9,8 +9,8 @@ addEventListener('beforeinstallprompt', (e) => {
   dispatchEvent(new Event('installable'));
 });
 
-const installed = () => matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true;
-const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+export const installed = () => matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true;
+export const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 export function Install() {
   const [prompt, setPrompt] = useState(saved);

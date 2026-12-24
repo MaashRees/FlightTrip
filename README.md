@@ -12,6 +12,7 @@ Les prix viennent de l'[accès officiel de Kiwi.com](https://www.kiwi.com/en/pag
 - Globe 3D avec survol animé et photo de chaque ville
 - Prix réels en euros, avec compagnies, escales et lien vers chaque vol sur Kiwi.com
 - Relevé quotidien des vols consultés depuis moins de 30 jours, pour tracer l'évolution du prix
+- Alerte par notification quand le total d'un voyage baisse d'au moins 5 %, même application fermée
 - Installation sur l'écran d'accueil et consultation hors ligne des voyages enregistrés
 - Mode clair et mode sombre
 
@@ -33,6 +34,12 @@ Aucune variable d'environnement n'est obligatoire. Le contrôle de santé est d�
 | `DATA_DIR` | `/data` | Dossier de l'historique des prix (SQLite) |
 | `KIWI_MAX_PER_DAY` | `400` | Nombre maximal de recherches envoyées à Kiwi.com par jour |
 | `PRICE_SOURCE` | vide | `demo` remplace Kiwi.com par des prix fictifs, signalés dans l'application |
+
+### Notifications
+
+Rien à configurer : la clé du serveur est créée au premier démarrage et gardée dans `/data`. Sans volume persistant, toutes les alertes sont perdues à chaque déploiement. Le site doit être en HTTPS. Sur iPhone, il faut d'abord installer l'application sur l'écran d'accueil (iOS 16.4 ou plus).
+
+Le serveur garde, pour chaque alerte, l'adresse de notification de l'appareil, le nom du voyage et ses vols. Tout est effacé quand l'alerte est coupée ou que le départ est passé.
 
 ## Développement
 
