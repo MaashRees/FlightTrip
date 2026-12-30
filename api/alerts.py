@@ -66,6 +66,11 @@ class Alerts:
         self.rows = prices._rows
         with prices.lock:
             prices.db.executescript(SCHEMA)
+            columns = [c[1] for c in prices.db.execute("PRAGMA table_info(alerts)")]
+            if "user_id" not in columns:  # base créée avant les comptes
+                prices.db.execute("ALTER TABLE alerts ADD COLUMN user_id TEXT")
+        # Compte propriétaire actif ? Une alerte sans compte (d'avant les comptes) reste active.
+        self.is_active = lambda user_id: True
         self.vapid = self._load_key()
         point = self.vapid.public_key.public_bytes(
             serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
@@ -98,7 +103,8 @@ class Alerts:
                 self.rows("DELETE FROM alerts WHERE endpoint=?", (endpoint,))  # application désinstallée
             raise
 
-    def turn_on(self, subscription: dict, trip_id: str, name: str, legs: list[tuple], origin: str, confirm: bool) -> dict:
+    def turn_on(self, subscription: dict, trip_id: str, name: str, legs: list[tuple], origin: str, confirm: bool,
+                user_id: str | None = None) -> dict:
         endpoint = subscription["endpoint"]
         if not allowed(endpoint):
             raise AlertError("Ce navigateur utilise un service de notification non pris en charge.")
@@ -125,8 +131,9 @@ class Alerts:
                 log.warning("Notification refusée : %s", type(e).__name__)
                 raise AlertError("La notification d'essai n'est pas passée. Réessaie dans un instant.") from e
         self.rows(
-            "INSERT OR REPLACE INTO alerts VALUES (?,?,?,?,?,?,?)",
-            (endpoint, trip_id, name, json.dumps(legs), reference, text, origin))
+            "INSERT OR REPLACE INTO alerts (endpoint, trip_id, name, legs, reference, subscription, origin, user_id) "
+            "VALUES (?,?,?,?,?,?,?,?)",
+            (endpoint, trip_id, name, json.dumps(legs), reference, text, origin, user_id))
         return self.status(endpoint, trip_id)
 
     def turn_off(self, endpoint: str, trip_id: str) -> None:
@@ -142,9 +149,17 @@ class Alerts:
             "legs": ",".join("-".join(map(str, leg)) for leg in json.loads(legs)),
         }
 
+    def forget_user(self, user_id: str) -> None:
+        self.rows("DELETE FROM alerts WHERE user_id=?", (user_id,))
+
+    def move_user(self, source: str, target: str) -> None:
+        self.rows("UPDATE alerts SET user_id=? WHERE user_id=?", (target, source))
+
     def _all(self) -> list[tuple]:
-        alerts = self.rows("SELECT endpoint, trip_id, name, legs, reference, subscription, origin FROM alerts")
-        return [(e, t, n, [tuple(leg) for leg in json.loads(l)], r, s, o) for e, t, n, l, r, s, o in alerts]
+        """Alertes dont le compte est actif : celles d'un essai terminé sont en pause."""
+        alerts = self.rows("SELECT endpoint, trip_id, name, legs, reference, subscription, origin, user_id FROM alerts")
+        return [(e, t, n, [tuple(leg) for leg in json.loads(l)], r, s, o)
+                for e, t, n, l, r, s, o, u in alerts if self.is_active(u)]
 
     def watched_keys(self) -> set[tuple]:
         return {leg for alert in self._all() for leg in alert[3]}

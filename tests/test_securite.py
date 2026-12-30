@@ -96,7 +96,7 @@ def test_seuls_les_vols_sans_prix_recent_sont_comptes(real_prices):
     assert client.post("/api/quotes", json=legs((PARIS, TOKYO), (TOKYO, LIMA))).status_code == 200  # déjà connus
     calls = len(real_prices)
     r = client.post("/api/quotes", json=legs((LIMA, ROME), (ROME, PARIS)))  # 2 vols de plus : 4 > 3
-    assert r.status_code == 429 and "heure" in r.json()["detail"] and len(real_prices) == calls
+    assert r.status_code == 429 and "jour" in r.json()["detail"] and len(real_prices) == calls
 
 
 def test_date_trop_lointaine_refusee(real_prices):
