@@ -16,7 +16,7 @@ Un carnet prépare un voyage jour par jour, avec ou sans vols, avec ou sans date
 - Carte routière détaillée, survol du parcours, itinéraire réel ouvert dans Google Maps
 - Recherche de lieux, et exploration de ce qui est connu à 10, 30 ou 80 km d'une étape
 - Notes, nuits, lieux vus, liste de préparation, budget total, par personne et par jour
-- Partage par fichier : c'est aussi le moyen de passer un carnet d'un appareil à l'autre
+- Partage par fichier, ou par lien avec l'essai ou un compte (carnet chiffré dans le navigateur, clé dans le lien)
 - Textes toujours lisibles sans réseau ; photos à télécharger d'un bouton ; carte lisible dans les zones déjà vues
 
 Un voyage en avion se transforme en carnet depuis sa page.
@@ -35,7 +35,35 @@ Un voyage en avion se transforme en carnet depuis sa page.
 - Installation sur l'écran d'accueil et consultation hors ligne des voyages enregistrés
 - Mode clair et mode sombre
 
-Les voyages et les carnets sont enregistrés dans le navigateur, pas sur le serveur.
+Les voyages et les carnets sont enregistrés dans le navigateur. Avec l'essai ou un compte, ils sont aussi copiés sur le serveur pour la synchronisation.
+
+## Comptes
+
+Tout marche sans compte. Quand Auth0 est configuré, l'application propose en plus :
+
+- **Essai gratuit de 7 jours**, d'un clic et sans e-mail : synchronisation entre appareils (ajout d'un appareil par un lien à usage unique valable 10 minutes), partage des carnets par lien, alertes de prix, plus de recherches de prix par jour.
+- **Compte définitif**, par Auth0 (Google ou e-mail) : les mêmes choses, sans limite de durée. Ce qui a été fait pendant l'essai passe dans le compte.
+- **Fin de l'essai sans compte** : rien n'est perdu sur l'appareil ; synchronisation, liens et alertes en pause ; copies du serveur effacées 30 jours plus tard.
+
+Le visiteur sans compte garde tout le reste. Avec les comptes activés, une nouvelle alerte demande l'essai ou un compte ; les alertes déjà actives continuent.
+
+Le serveur garde dans `accounts.db` (sur `/data`) les comptes, les sessions (empreintes seulement), la copie des voyages et des carnets synchronisés, et les carnets partagés **chiffrés**. Le dernier modifié l'emporte quand un voyage change sur deux appareils.
+
+### Configurer Auth0
+
+1. Dans Auth0, une application **Regular Web Application** (celle de Sabbatical-Pathfinder convient).
+2. **Allowed Callback URLs** : `https://votre-domaine/auth/callback`
+3. **Allowed Logout URLs** : `https://votre-domaine/compte`
+4. Dans Coolify, les quatre variables ci-dessous, puis redéployer. Sans l'une d'elles, les comptes restent désactivés.
+
+| Variable | Exemple | Rôle |
+|---|---|---|
+| `DOMAIN_AUTH0` | `xxx.eu.auth0.com` | Domaine du tenant Auth0 |
+| `ID_CLIENT_AUTH0` | | Client ID de l'application |
+| `SECRET_KEY_AUTH0` | | Client Secret, à garder secret (jamais dans Git) |
+| `AUTH0_CALLBACK_URL` | `https://votre-domaine/auth/callback` | Doit être identique à l'adresse déclarée dans Auth0 |
+
+La connexion passe par le serveur (flux « code » avec PKCE) : le secret ne quitte pas le serveur et le navigateur ne reçoit qu'un cookie de session `HttpOnly`. Supprimer un compte dans l'application efface tout ce que FlightTrip garde ; l'identité reste dans Auth0, à effacer là-bas si besoin.
 
 ## Déploiement sur Coolify
 
@@ -52,7 +80,9 @@ Aucune variable d'environnement n'est obligatoire. Le contrôle de santé est d�
 | `PORT` | `8000` | Port d'écoute, à garder identique au port déclaré dans Coolify |
 | `DATA_DIR` | `/data` | Dossier de l'historique des prix (SQLite) |
 | `KIWI_MAX_PER_DAY` | `400` | Nombre maximal d'appels à Kiwi.com par jour. Les visiteurs n'en utilisent que les trois quarts : le reste est gardé pour le relevé quotidien et les alertes |
-| `KIWI_PER_VISITOR_HOUR` | `40` | Nouveaux vols qu'un visiteur peut faire chercher par heure. Les prix déjà connus ne comptent pas |
+| `KIWI_PER_VISITOR_DAY` | `30` | Nouveaux vols qu'un visiteur sans compte peut faire chercher par jour (par adresse IP). Les prix déjà connus ne comptent pas |
+| `KIWI_PER_MEMBER_DAY` | `200` | Pareil, pour un essai en cours ou un compte |
+| `TRIALS_PER_VISITOR_DAY` | `5` | Essais qu'on peut commencer par jour depuis une même adresse IP |
 | `ALERTS_PER_VISITOR_HOUR` | `20` | Alertes qu'un visiteur peut activer par heure |
 | `API_PER_MINUTE` | `240` | Demandes à l'API par visiteur et par minute, toutes adresses confondues |
 | `PUBLIC_URL` | vide | Adresse publique du site (`https://flighttrip.example`), donnée aux services de notification. Sinon : l'adresse demandée |

@@ -31,7 +31,7 @@ export default defineConfig({
         importScripts: ['push.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/auth\//], // la connexion passe par le serveur
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.hostname === 'upload.wikimedia.org',
