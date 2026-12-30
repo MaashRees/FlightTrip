@@ -28,6 +28,9 @@ SESSION = 180 * DAY
 LOGIN = 10 * 60              # pour revenir d'Auth0
 DEVICE_CODE = 10 * 60        # pour ajouter un appareil
 SHARE = 90 * DAY             # un lien expire 90 jours après sa dernière mise à jour
+# Trace d'une suppression : gardée bien plus longtemps qu'une session (180 jours), pour qu'un appareil
+# resté longtemps éteint apprenne la suppression au lieu de renvoyer l'élément.
+TOMBSTONE = 400 * DAY
 
 MAX_ITEMS = 500              # voyages et carnets par compte
 MAX_ITEM_BYTES = 400_000
@@ -41,7 +44,8 @@ KINDS = ("trip", "guide")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY, kind TEXT NOT NULL, sub TEXT UNIQUE, email TEXT,
-  created_at INTEGER NOT NULL, trial_ends_at INTEGER, rev INTEGER NOT NULL DEFAULT 0
+  created_at INTEGER NOT NULL, trial_ends_at INTEGER, rev INTEGER NOT NULL DEFAULT 0,
+  floor_rev INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS sessions (
   token TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL
@@ -110,10 +114,13 @@ class Accounts:
             log.warning("Comptes non conservés, %s inaccessible : %s", path, e)
             self.db = sqlite3.connect(":memory:", check_same_thread=False)
             self.db.executescript(SCHEMA)
+        if "floor_rev" not in [c[1] for c in self.db.execute("PRAGMA table_info(users)")]:  # base plus ancienne
+            self.db.execute("ALTER TABLE users ADD COLUMN floor_rev INTEGER NOT NULL DEFAULT 0")
         self.lock = threading.RLock()
         # Branchés sur les alertes par l'API : un compte effacé ou fusionné emporte ses alertes.
         self.on_delete = lambda user_id: None
         self.on_merge = lambda source, target: None
+        self.on_trips_deleted = lambda user_id, trip_ids: None  # leurs alertes s'arrêtent
 
     def _rows(self, sql: str, args: tuple = ()) -> list[tuple]:
         with self.lock, self.db:
@@ -195,14 +202,14 @@ class Accounts:
     def sign_in(self, sub: str, email: str | None, current: dict | None) -> dict:
         """Compte Auth0 `sub`. Un essai en cours sur l'appareil devient ce compte, ou s'y ajoute."""
         email = (email or "")[:200] or None
-        merged = None
+        merged, deleted = None, []
         with self.lock, self.db:
             found = self.db.execute("SELECT id FROM users WHERE sub=?", (sub,)).fetchall()
             if found:
                 uid = found[0][0]
                 self.db.execute("UPDATE users SET email=? WHERE id=?", (email, uid))
                 if current and current["kind"] == "trial" and current["id"] != uid:
-                    self._merge(current["id"], uid)
+                    deleted = self._merge(current["id"], uid)
                     merged = current["id"]
             elif current and current["kind"] == "trial":
                 uid = current["id"]
@@ -214,15 +221,22 @@ class Accounts:
                                 (uid, sub, email, int(time.time())))
         if merged:
             self.on_merge(merged, uid)
+        if deleted:
+            self.on_trips_deleted(uid, deleted)
         return self.user(uid)
 
-    def _merge(self, source: str, target: str) -> None:
-        """Ajoute l'essai `source` au compte `target` (le plus récent l'emporte), puis l'efface."""
+    def _merge(self, source: str, target: str) -> list[str]:
+        """Ajoute l'essai `source` au compte `target` (le plus récent l'emporte), puis l'efface.
+
+        Un élément que le compte ne peut pas prendre (trop gros, compte plein) reste sur l'appareil.
+        Renvoie les voyages supprimés par la fusion.
+        """
         rows = self.db.execute("SELECT kind, id, data, updated_at FROM items WHERE user_id=?", (source,)).fetchall()
-        self._apply(target, [{"kind": k, "id": i, "data": d, "updated_at": u, "raw": True} for k, i, d, u in rows])
+        done = self._apply(target, [{"kind": k, "id": i, "data": d, "updated_at": u, "raw": True} for k, i, d, u in rows])
         self.db.execute("UPDATE shares SET user_id=? WHERE user_id=?", (target, source))
         for table, column in (("sessions", "user_id"), ("device_codes", "user_id"), ("items", "user_id"), ("users", "id")):
             self.db.execute(f"DELETE FROM {table} WHERE {column}=?", (source,))
+        return done["deleted_trips"]
 
     # Ajout d'un appareil par un code à usage unique
 
@@ -250,44 +264,70 @@ class Accounts:
 
         Pour chaque voyage ou carnet, la version modifiée le plus récemment l'emporte.
         `rev` numérote les écritures du compte : l'appareil redonne le dernier vu.
+
+        Un élément refusé (trop gros, compte plein) n'empêche pas les autres de passer : il est
+        rendu dans `rejected`, et l'appareil le garde. `stored` donne l'heure retenue quand le
+        serveur l'a corrigée (horloge en avance). `full` : l'appareil a manqué des suppressions
+        déjà oubliées par le serveur ; tout lui est renvoyé, pour qu'il retire ce qui n'existe plus.
         """
         with self.lock, self.db:
-            self._apply(user_id, changes)
-            rev = self.db.execute("SELECT rev FROM users WHERE id=?", (user_id,)).fetchone()[0]
+            done = self._apply(user_id, changes)
+            rev, floor = self.db.execute("SELECT rev, floor_rev FROM users WHERE id=?", (user_id,)).fetchone()
+            full = 0 < since < floor
+            if full:
+                since = 0
             rows = self.db.execute(
                 "SELECT kind, id, data, updated_at, rev FROM items WHERE user_id=? AND rev>? ORDER BY rev LIMIT ?",
                 (user_id, since, PAGE + 1)).fetchall()
+        if done["deleted_trips"]:
+            self.on_trips_deleted(user_id, done["deleted_trips"])
         more = len(rows) > PAGE
         rows = rows[:PAGE]
         return {
-            "rev": rows[-1][4] if more else rev, "more": more,
+            "rev": rows[-1][4] if more else rev, "more": more, "full": full,
             "changes": [{"kind": k, "id": i, "data": json.loads(d) if d else None, "updated_at": u} for k, i, d, u, _ in rows],
+            "rejected": done["rejected"], "stored": done["stored"],
         }
 
-    def _apply(self, user_id: str, changes: list[dict]) -> None:
-        """À appeler sous verrou, dans une transaction."""
+    def _apply(self, user_id: str, changes: list[dict]) -> dict:
+        """À appeler sous verrou, dans une transaction. Ne lève pas d'erreur pour un élément refusé."""
         now_ms = int(time.time() * 1000)
+        count, size = self.db.execute(
+            "SELECT COUNT(data), COALESCE(SUM(LENGTH(CAST(data AS BLOB))), 0) FROM items WHERE user_id=?",
+            (user_id,)).fetchone()
+        done = {"rejected": [], "stored": [], "deleted_trips": []}
         for c in changes:
+            kind, item_id = c["kind"], c["id"]
             data = c["data"] if c.get("raw") else (json.dumps(c["data"], ensure_ascii=False, separators=(",", ":"))
                                                   if c["data"] is not None else None)
-            if data is not None and len(data.encode()) > MAX_ITEM_BYTES:
-                raise AccountError("Un voyage ou un carnet est trop gros pour être synchronisé.", 413, "too_big")
-            at = min(int(c["updated_at"]), now_ms + 60_000)  # une horloge en avance ne doit pas tout écraser
-            old = self.db.execute("SELECT updated_at FROM items WHERE user_id=? AND kind=? AND id=?",
-                                  (user_id, c["kind"], c["id"])).fetchone()
+            new_bytes = len(data.encode()) if data is not None else 0
+            sent = int(c["updated_at"])
+            at = min(sent, now_ms + 60_000)  # une horloge en avance ne doit pas tout écraser
+            old = self.db.execute(
+                "SELECT updated_at, data IS NOT NULL, COALESCE(LENGTH(CAST(data AS BLOB)), 0) FROM items "
+                "WHERE user_id=? AND kind=? AND id=?", (user_id, kind, item_id)).fetchone()
             if old and old[0] >= at:
                 continue
-            if not old:
-                count = self.db.execute("SELECT COUNT(*) FROM items WHERE user_id=? AND data IS NOT NULL",
-                                        (user_id,)).fetchone()[0]
-                if data is not None and count >= MAX_ITEMS:
-                    raise AccountError(f"{MAX_ITEMS} voyages et carnets au plus par compte.", 413, "too_many")
+            was_live, old_bytes = (bool(old[1]), old[2]) if old else (False, 0)
+            refused = None
+            if new_bytes > MAX_ITEM_BYTES:
+                refused = "too_big"
+            elif data is not None and not was_live and count >= MAX_ITEMS:
+                refused = "too_many"
+            elif data is not None and size - old_bytes + new_bytes > MAX_USER_BYTES:
+                refused = "full"
+            if refused:
+                done["rejected"].append({"kind": kind, "id": item_id, "code": refused})
+                continue
             rev = self.db.execute("UPDATE users SET rev=rev+1 WHERE id=? RETURNING rev", (user_id,)).fetchone()[0]
-            self.db.execute("INSERT OR REPLACE INTO items VALUES (?,?,?,?,?,?)",
-                            (user_id, c["kind"], c["id"], data, at, rev))
-        size = self.db.execute("SELECT COALESCE(SUM(LENGTH(data)), 0) FROM items WHERE user_id=?", (user_id,)).fetchone()[0]
-        if size > MAX_USER_BYTES:
-            raise AccountError("Ton compte a atteint sa taille maximale.", 413, "too_big")
+            self.db.execute("INSERT OR REPLACE INTO items VALUES (?,?,?,?,?,?)", (user_id, kind, item_id, data, at, rev))
+            count += (data is not None) - was_live
+            size += new_bytes - old_bytes
+            if at != sent:
+                done["stored"].append({"kind": kind, "id": item_id, "updated_at": at})
+            if kind == "trip" and data is None:
+                done["deleted_trips"].append(item_id)
+        return done
 
     # Liens de partage
 
@@ -338,7 +378,14 @@ class Accounts:
             self.on_delete(uid)
         for table in ("sessions", "logins", "device_codes", "shares"):
             self._rows(f"DELETE FROM {table} WHERE expires_at<?", (now,))
-        self._rows("DELETE FROM items WHERE data IS NULL AND updated_at<?", ((now - 90 * DAY) * 1000,))
+        limit = (now - TOMBSTONE) * 1000
+        with self.lock, self.db:
+            # Un appareil qui n'a pas vu ces suppressions recevra tout (voir `full` dans sync).
+            self.db.execute(
+                "UPDATE users SET floor_rev=MAX(floor_rev, (SELECT MAX(rev) FROM items WHERE user_id=users.id "
+                "AND data IS NULL AND updated_at<?)) WHERE id IN (SELECT user_id FROM items WHERE data IS NULL "
+                "AND updated_at<?)", (limit, limit))
+            self.db.execute("DELETE FROM items WHERE data IS NULL AND updated_at<?", (limit,))
         return len(old)
 
     def is_active(self, user_id: str | None) -> bool:

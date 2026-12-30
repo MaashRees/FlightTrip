@@ -30,6 +30,7 @@ def acc(monkeypatch, tmp_path):
         monkeypatch.setenv(k, v)
     accounts = Accounts(tmp_path / "accounts.db")
     accounts.on_delete, accounts.on_merge = main.alerts.forget_user, main.alerts.move_user
+    accounts.on_trips_deleted = main.alerts.forget_trips
     monkeypatch.setattr(account_routes, "accounts", accounts)
     monkeypatch.setattr(main, "accounts", accounts)
     monkeypatch.setattr(main.alerts, "is_active", accounts.is_active)
@@ -115,7 +116,7 @@ def test_la_version_la_plus_recente_l_emporte(acc):
     trial(a)
     sync(a, changes=[change({**GUIDE, "name": "v2"}, 2000)])
     r = sync(a, since=1, changes=[change({**GUIDE, "name": "v1"}, 1000)])  # plus ancienne : ignorée
-    assert r.json() == {"rev": 1, "more": False, "changes": []}
+    assert r.json() == {"rev": 1, "more": False, "full": False, "changes": [], "rejected": [], "stored": []}
     sync(a, since=1, changes=[change(None, 3000)])  # suppression
     assert sync(a).json()["changes"] == [change(None, 3000)]
 
@@ -123,9 +124,11 @@ def test_la_version_la_plus_recente_l_emporte(acc):
 def test_horloge_en_avance_bornee(acc):
     a = device()
     trial(a)
-    sync(a, changes=[change(GUIDE, 10**13)])
+    r = sync(a, changes=[change(GUIDE, 10**13)]).json()
     stored = acc._rows("SELECT updated_at FROM items")[0][0]
     assert stored <= acc.now[0] * 1000 + 60_000
+    # L'appareil apprend l'heure retenue, pour accepter ensuite les versions des autres appareils
+    assert r["stored"] == [{"kind": "guide", "id": "g1", "updated_at": stored}]
 
 
 def test_synchronisation_par_pages(acc, monkeypatch):
@@ -147,8 +150,11 @@ def test_limites_de_synchronisation(acc, monkeypatch):
     a = device()
     trial(a)
     monkeypatch.setattr(accounts_module, "MAX_ITEM_BYTES", 100)
-    r = sync(a, changes=[change({"name": "x" * 200}, 1)])
-    assert r.status_code == 413 and r.json()["code"] == "too_big"
+    # Un carnet trop gros est refusé seul : le reste passe, et la synchronisation continue
+    r = sync(a, changes=[change({"name": "x" * 200}, 1), change({"id": "t1"}, 1, "trip", "t1")])
+    assert r.status_code == 200
+    assert r.json()["rejected"] == [{"kind": "guide", "id": "g1", "code": "too_big"}]
+    assert [c["id"] for c in r.json()["changes"]] == ["t1"]
     assert sync(a, changes=[change({}, 1, "autre")]).status_code == 422
     assert sync(a, changes=[change({}, 1, id="../x")]).status_code == 422
     assert device().post("/api/sync", headers=H, json={"since": 0}).status_code == 401
@@ -295,3 +301,86 @@ def test_plus_de_recherches_avec_un_compte(acc, monkeypatch, tmp_path):
 def test_envoi_trop_gros_refuse(acc):
     r = device().post("/api/quotes", content=b"x" * 300_000, headers={"Content-Type": "application/json"})
     assert r.status_code == 413
+
+
+def test_compte_plein_refuse_sans_bloquer(acc, monkeypatch):
+    a = device()
+    trial(a)
+    monkeypatch.setattr(accounts_module, "MAX_ITEMS", 2)
+    r = sync(a, changes=[change({"id": f"t{i}"}, 1, "trip", f"t{i}") for i in range(3)]).json()
+    assert r["rejected"] == [{"kind": "trip", "id": "t2", "code": "too_many"}]
+    r = sync(a, since=r["rev"], changes=[change(None, 5, "trip", "t0"), change({"id": "t2"}, 2, "trip", "t2")]).json()
+    assert r["rejected"] == []  # une place s'est libérée
+    monkeypatch.setattr(accounts_module, "MAX_USER_BYTES", 30)
+    r = sync(a, since=r["rev"], changes=[change({"id": "t1", "notes": "x" * 40}, 9, "trip", "t1")]).json()
+    assert r["rejected"] == [{"kind": "trip", "id": "t1", "code": "full"}]
+
+
+def test_connexion_malgre_un_carnet_trop_gros(acc, monkeypatch):
+    a, b = device(), device()
+    login(a, monkeypatch)
+    trial(b)
+    sync(b, changes=[change({**GUIDE, "notes": "x" * 300}, 1), change({"id": "t1"}, 1, "trip", "t1")])
+    monkeypatch.setattr(accounts_module, "MAX_ITEM_BYTES", 100)
+    r = login(b, monkeypatch)
+    assert r.headers["location"] == "/compte"  # pas de page d'erreur
+    assert [c["id"] for c in sync(b).json()["changes"]] == ["t1"]
+
+
+def test_suppression_retenue_au_dela_d_une_session(acc):
+    a, b = device(), device()
+    trial(a)
+    code = a.post("/api/devices/code", headers=H).json()["code"]
+    b.post("/api/devices/join", headers=H, json={"code": code})
+    acc._rows("UPDATE users SET kind='account', trial_ends_at=NULL")
+    first = sync(b, changes=[change(GUIDE, 1000)]).json()["rev"]
+    sync(a, changes=[change(None, acc.now[0] * 1000)])  # supprimé sur l'autre appareil
+    acc.now[0] += 200 * 86400
+    acc.cleanup()
+    assert acc._rows("SELECT COUNT(*) FROM items")[0][0] == 1  # gardée plus longtemps qu'une session
+    acc.now[0] += 250 * 86400
+    acc.cleanup()
+    assert acc._rows("SELECT COUNT(*) FROM items")[0][0] == 0
+    # L'appareil resté éteint reçoit tout, et sait ainsi que le carnet n'existe plus
+    b.cookies.set(account_routes.COOKIE, acc.open_session(acc._rows("SELECT id FROM users")[0][0]))  # reconnecté
+    r = sync(b, since=first).json()
+    assert r["full"] is True and r["changes"] == []
+
+
+def test_connexion_limitee(acc, monkeypatch):
+    monkeypatch.setattr(account_routes, "login_limit", Limiter(2, 600))
+    a = device()
+    for _ in range(2):
+        assert "auth0.com" in a.get("/auth/login", follow_redirects=False).headers["location"]
+    assert a.get("/auth/login", follow_redirects=False).headers["location"] == "/compte?connexion=trop"
+
+
+def test_une_alerte_active_suit_son_voyage_sans_compte(acc, monkeypatch):
+    monkeypatch.setattr(main, "DEMO", False)
+    monkeypatch.setattr(main, "alerts_limit", Limiter(100, 3600))
+    calls = []
+    monkeypatch.setattr(main.alerts, "turn_on", lambda *a: calls.append(a) or {"on": True})
+    body = alert_body()
+    main.alerts.rows("INSERT OR REPLACE INTO alerts (endpoint, trip_id, user_id) VALUES (?, ?, NULL)",
+                     (SUB["endpoint"], "t1"))
+    try:
+        visitor = device()
+        assert visitor.post("/api/alerts/on", json={**body, "confirm": False}).status_code == 200
+        assert calls[-1][-1] is None  # l'alerte garde son propriétaire
+        r = visitor.post("/api/alerts/on", json={**body, "trip_id": "t2", "confirm": False})
+        assert r.status_code == 403  # une nouvelle alerte demande toujours un compte
+        assert visitor.post("/api/alerts/on", json={**body, "confirm": True}).status_code == 403
+    finally:
+        main.alerts.turn_off(SUB["endpoint"], "t1")
+
+
+def test_voyage_supprime_ailleurs_coupe_ses_alertes(acc):
+    a = device()
+    trial(a)
+    uid = acc._rows("SELECT id FROM users")[0][0]
+    for endpoint in ("https://fcm.googleapis.com/fcm/send/tel", "https://fcm.googleapis.com/fcm/send/pc"):
+        main.alerts.rows("INSERT OR REPLACE INTO alerts (endpoint, trip_id, user_id) VALUES (?, 't1', ?)", (endpoint, uid))
+    sync(a, changes=[change({"id": "t1"}, 1, "trip", "t1")])
+    assert main.alerts.rows("SELECT COUNT(*) FROM alerts WHERE user_id=?", (uid,))[0][0] == 2
+    sync(a, changes=[change(None, 2, "trip", "t1")])
+    assert main.alerts.rows("SELECT COUNT(*) FROM alerts WHERE user_id=?", (uid,))[0][0] == 0

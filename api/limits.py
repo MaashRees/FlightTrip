@@ -3,8 +3,12 @@
 Un visiteur est reconnu à son adresse IP. Derrière Coolify, c'est le proxy (Traefik)
 qui ajoute la vraie adresse à la fin de X-Forwarded-For : le début de cet en-tête,
 écrit par le navigateur, ne compte pas.
+
+En IPv6, une même connexion dispose de tout un bloc d'adresses (un /64, souvent bien plus) :
+le visiteur est alors reconnu à ce bloc, sinon il suffirait de changer d'adresse pour repartir à zéro.
 """
 
+import ipaddress
 import threading
 import time
 from collections import deque
@@ -14,11 +18,25 @@ from fastapi import Request
 MAX_VISITORS = 50_000  # au-delà, les visiteurs les plus anciens sont oubliés
 
 
+def visitor_key(address: str) -> str:
+    """L'adresse IPv4 telle quelle, le bloc /64 pour une adresse IPv6."""
+    try:
+        ip = ipaddress.ip_address(address.strip("[]"))
+    except ValueError:
+        return address
+    if ip.version == 6:
+        if ip.ipv4_mapped:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{ip}/64", strict=False))
+    return str(ip)
+
+
 def client_ip(request: Request) -> str:
+    """Clé du visiteur pour les limites : son adresse IPv4, ou son bloc IPv6."""
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
-        return forwarded.split(",")[-1].strip()
-    return request.client.host if request.client else "?"
+        return visitor_key(forwarded.split(",")[-1].strip())
+    return visitor_key(request.client.host) if request.client else "?"
 
 
 class Limiter:

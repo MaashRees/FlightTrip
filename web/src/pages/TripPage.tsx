@@ -35,10 +35,10 @@ function Details({ trip }: { trip: Trip }) {
   useEffect(() => {
     let live = true;
     setError('');
-    fetchQuote(legs).then((quote) => live && patchTrip(trip.id, { quote })).catch((e) => live && setError(e.message));
+    fetchQuote(legs).then((quote) => live && patchTrip(trip.id, { quote }, false)).catch((e) => live && setError(e.message));
     const files = trip.stops.flatMap((s) => (s.city.photo ? [s.city.photo.file] : []));
     if (files.some((f) => !trip.credits?.[f])) {
-      photoCredits(files).then((credits) => patchTrip(trip.id, { credits: { ...trip.credits, ...credits } }));
+      photoCredits(files).then((credits) => patchTrip(trip.id, { credits: { ...trip.credits, ...credits } }, false));
     }
     return () => { live = false; };
   }, [trip.id, signature]);

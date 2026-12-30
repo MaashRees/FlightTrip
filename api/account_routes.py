@@ -26,6 +26,7 @@ accounts = Accounts()
 router = APIRouter()
 trial_limit = Limiter(int(os.getenv("TRIALS_PER_VISITOR_DAY") or 5), 24 * 3600)
 join_limit = Limiter(20, 3600)
+login_limit = Limiter(30, 600)  # chaque départ vers Auth0 écrit une ligne en base
 
 
 def enabled() -> bool:
@@ -108,6 +109,8 @@ def login(request: Request, next: str | None = Query(None, max_length=200)):
     conf = auth0()
     if not conf:
         raise HTTPException(404, "Les comptes ne sont pas activés sur ce serveur.")
+    if not login_limit.take(client_ip(request)):
+        return RedirectResponse("/compte?connexion=trop", 302)
     state, verifier = accounts.begin_login(next)
     response = RedirectResponse(auth0_api.authorize_url(conf, state, verifier), 302)
     # Le retour d'Auth0 n'est accepté que dans le navigateur qui est parti : sinon on pourrait
@@ -138,7 +141,11 @@ def callback(request: Request, code: str | None = Query(None, max_length=500),
         return failed
     old = request.cookies.get(COOKIE)
     current = accounts.session_user(old)
-    user = accounts.sign_in(who["sub"], who["email"], current)
+    try:
+        user = accounts.sign_in(who["sub"], who["email"], current)
+    except AccountError as e:
+        log.warning("Connexion impossible : %s", e)
+        return failed
     accounts.close_session(old)
     response = RedirectResponse(next_path, 302)
     set_session(response, request, accounts.open_session(user["id"]))

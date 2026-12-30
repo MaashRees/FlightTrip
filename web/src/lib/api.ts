@@ -85,7 +85,15 @@ export type User = {
 };
 export type Me = { enabled: boolean; user: User | null };
 export type Change = { kind: 'trip' | 'guide'; id: string; updated_at: number; data: object | null };
-export type SyncResult = { rev: number; more: boolean; changes: Change[] };
+export type SyncResult = {
+  rev: number; more: boolean; changes: Change[];
+  /** Tout est renvoyé : l'appareil avait manqué des suppressions déjà oubliées par le serveur. */
+  full?: boolean;
+  /** Éléments que le compte n'a pas pris. */
+  rejected?: { kind: 'trip' | 'guide'; id: string; code: string }[];
+  /** Heure retenue par le serveur quand celle de l'appareil était en avance. */
+  stored?: { kind: 'trip' | 'guide'; id: string; updated_at: number }[];
+};
 
 export const getMe = () => call<Me>('/api/me');
 export const startTrial = () => call<Me>('/api/trial', post({}));

@@ -56,6 +56,7 @@ accounts = account_routes.accounts
 alerts.is_active = accounts.is_active
 accounts.on_delete = alerts.forget_user
 accounts.on_merge = alerts.move_user
+accounts.on_trips_deleted = alerts.forget_trips
 
 
 def tidy_forever() -> None:
@@ -245,10 +246,15 @@ def alert_status(body: AlertRef):
 def alert_on(body: AlertIn, request: Request):
     if DEMO:
         raise HTTPException(409, "Pas d'alerte sur des prix fictifs.")
-    user = None
-    if account_routes.enabled():  # avec les comptes, les alertes sont réservées à l'essai et aux comptes
+    owner = None
+    if account_routes.enabled():  # avec les comptes, une nouvelle alerte demande l'essai ou un compte
         user = account_routes.member(request)
-        if not user:
+        exists, previous = alerts.owner(body.subscription.endpoint, body.trip_id)
+        if user:
+            owner = user["id"]
+        elif exists and not body.confirm:
+            owner = previous  # une alerte déjà active suit toujours son voyage (dates ou nom changés)
+        else:
             raise AccountError("Les alertes demandent un compte : commence l'essai gratuit de 7 jours.", 403, "account_needed")
     if not alerts_limit.take(client_ip(request)):
         raise too_many("Trop d'alertes activées en peu de temps. Réessaie dans une heure.")
@@ -258,8 +264,7 @@ def alert_on(body: AlertIn, request: Request):
     # Les services de notification exigent une adresse de contact : celle du site.
     origin = PUBLIC_URL or f"https://{request.url.hostname}"
     try:
-        return alerts.turn_on(body.subscription.model_dump(), body.trip_id, body.name, keys, origin, body.confirm,
-                              user["id"] if user else None)
+        return alerts.turn_on(body.subscription.model_dump(), body.trip_id, body.name, keys, origin, body.confirm, owner)
     except AlertError as e:
         raise HTTPException(409, str(e)) from e
 

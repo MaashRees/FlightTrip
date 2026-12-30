@@ -46,7 +46,7 @@ function Overview({ guide }: { guide: Guide }) {
   useEffect(() => {
     if (!missing.length) return;
     photoCredits(missing.slice(0, 50)).then((credits) => {
-      if (Object.keys(credits).length) patchGuide(guide.id, (g) => ({ ...g, credits: { ...g.credits, ...credits } }));
+      if (Object.keys(credits).length) patchGuide(guide.id, (g) => ({ ...g, credits: { ...g.credits, ...credits } }), false);
     });
   }, [guide.id, missing.length]);
 

@@ -149,6 +149,16 @@ class Alerts:
             "legs": ",".join("-".join(map(str, leg)) for leg in json.loads(legs)),
         }
 
+    def owner(self, endpoint: str, trip_id: str) -> tuple[bool, str | None]:
+        """(existe, compte propriétaire) de l'alerte de ce voyage sur cet appareil."""
+        found = self.rows("SELECT user_id FROM alerts WHERE endpoint=? AND trip_id=?", (endpoint, trip_id))
+        return (True, found[0][0]) if found else (False, None)
+
+    def forget_trips(self, user_id: str, trip_ids: list[str]) -> None:
+        """Voyages supprimés sur un des appareils du compte : leurs alertes s'arrêtent partout."""
+        for trip_id in trip_ids:
+            self.rows("DELETE FROM alerts WHERE user_id=? AND trip_id=?", (user_id, trip_id))
+
     def forget_user(self, user_id: str) -> None:
         self.rows("DELETE FROM alerts WHERE user_id=?", (user_id,))
 

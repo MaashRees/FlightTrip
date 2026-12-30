@@ -21,7 +21,10 @@ export function AlertToggle({ trip, legs, signature }: { trip: Trip; legs: Leg[]
       const sub = await currentSubscription();
       if (!sub) return;
       let s = await alertStatus(sub.endpoint, trip.id);
-      if (s.on && (s.legs !== signature || s.name !== trip.name)) s = await alertOn(sub, trip.id, trip.name, legs, false);
+      if (s.on && (s.legs !== signature || s.name !== trip.name)) {
+        // En cas d'échec, l'alerte reste affichée comme active : on peut toujours la couper
+        s = await alertOn(sub, trip.id, trip.name, legs, false).catch(() => s);
+      }
       if (live) setState(s);
     })().catch(() => {}); // hors ligne : le bouton reste utilisable plus tard
     return () => { live = false; };

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { Icon } from '../components/Icon';
-import { beginTrial, daysLeft, deleteAccount, signIn, signOut, syncNow, useAccount, useSync } from '../lib/account';
+import { beginTrial, daysLeft, deleteAccount, signIn, signOut, syncNow, Unsynced, useAccount, useSync } from '../lib/account';
 import { deviceCode } from '../lib/api';
 import { fullDate } from '../lib/format';
 import { useShowOnGlobe } from '../lib/scene';
@@ -13,7 +13,7 @@ export function Account() {
   const me = useAccount();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const failed = new URLSearchParams(location.search).get('connexion') === 'echec';
+  const connexion = new URLSearchParams(location.search).get('connexion');
   const run = (fn: () => Promise<unknown>) => async () => {
     setBusy(true);
     setError('');
@@ -26,7 +26,8 @@ export function Account() {
     <main className="panel">
       <Link href="/" className="back"><Icon name="back" />Mes voyages</Link>
       <h1>{user?.kind === 'account' ? 'Mon compte' : user ? 'Essai gratuit' : 'Compte'}</h1>
-      {failed && <p className="warning" role="alert">La connexion n’a pas abouti. Réessaie dans un instant.</p>}
+      {connexion === 'echec' && <p className="warning" role="alert">La connexion n’a pas abouti. Réessaie dans un instant.</p>}
+      {connexion === 'trop' && <p className="warning" role="alert">Trop de tentatives de connexion depuis cette connexion internet. Réessaie dans quelques minutes.</p>}
       {error && <p className="warning" role="alert">{error}</p>}
 
       {!me && <p className="lead">Chargement…</p>}
@@ -63,11 +64,10 @@ export function Account() {
       {user && (
         <section aria-labelledby="quitter" className="part">
           <h2 id="quitter">{user.kind === 'account' ? 'Se déconnecter ou partir' : 'Quitter l’essai'}</h2>
-          {user.kind === 'account' && (
-            <button className="secondary" disabled={busy} onClick={run(signOut)}>Me déconnecter de cet appareil</button>
-          )}
+          {user.kind === 'account' && <SignOut />}
           <DeleteAccount kind={user.kind} busy={busy} onDelete={run(deleteAccount)} />
-          <p className="note">Dans tous les cas, tes voyages et tes carnets restent sur cet appareil.</p>
+          {user.kind === 'account' && <p className="note">Se déconnecter retire tes voyages et tes carnets de cet appareil : ils restent dans ton compte et reviennent quand tu te reconnectes. Supprimer le compte les laisse sur cet appareil.</p>}
+          {user.kind === 'trial' && <p className="note">Tes voyages et tes carnets restent sur cet appareil.</p>}
         </section>
       )}
     </main>
@@ -82,10 +82,44 @@ function SyncLine() {
       <p className="note" role="status">
         {sync.state === 'syncing' ? 'Synchronisation…'
           : sync.state === 'error' ? `Synchronisation impossible : ${sync.message}`
-          : time ? `Synchronisé à ${time}.` : 'Pas encore synchronisé.'}
+          : time ? `Synchronisé à ${time}.${sync.message ? ` ${sync.message}` : ''}` : 'Pas encore synchronisé.'}
       </p>
       <button className="secondary" onClick={() => syncNow()} disabled={sync.state === 'syncing'}><Icon name="sync" />Synchroniser</button>
     </div>
+  );
+}
+
+function SignOut() {
+  const [busy, setBusy] = useState(false);
+  const [left, setLeft] = useState('');
+  const [error, setError] = useState('');
+  const go = (force: boolean) => async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await signOut(force);
+    } catch (e) {
+      if (e instanceof Unsynced) setLeft(e.message);
+      else setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+  if (left) {
+    return (
+      <div className="edit">
+        <p>{left} Si tu te déconnectes maintenant, ce qui n’a pas été envoyé sera perdu : la déconnexion retire tes voyages et tes carnets de cet appareil.</p>
+        <div className="actions">
+          <button className="danger" disabled={busy} onClick={go(true)}>Me déconnecter quand même</button>
+          <button className="secondary" onClick={() => setLeft('')}>Rester connecté</button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <>
+      {error && <p className="warning" role="alert">{error}</p>}
+      <button className="secondary" disabled={busy} onClick={go(false)}>{busy ? 'Un instant…' : 'Me déconnecter de cet appareil'}</button>
+    </>
   );
 }
 

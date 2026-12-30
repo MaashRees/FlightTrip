@@ -56,6 +56,7 @@ const ACCOUNT_FAQ: [string, ReactNode][] = [
   ['Faut-il un compte ?', <p>Non. Tout marche sans compte, sur cet appareil. L’essai gratuit puis le compte ajoutent la synchronisation, le partage par lien, les alertes et plus de recherches de prix.</p>],
   ['Que se passe-t-il à la fin de l’essai ?', <p>Rien n’est perdu sur ton appareil. La synchronisation, les liens et les alertes se mettent en pause. Crée ton compte pour tout reprendre. Sans compte, les copies gardées par le serveur sont effacées 30 jours après la fin de l’essai.</p>],
   ['Qu’est-ce que le serveur garde de mon compte ?', <p>Une copie de tes voyages et de tes carnets, pour la synchronisation, et ton e-mail si tu crées un compte. Les carnets partagés par lien sont chiffrés : le serveur ne peut pas les lire.</p>],
+  ['Que fait « Me déconnecter » ?', <p>Tes voyages et tes carnets sont retirés de cet appareil, pour que la personne suivante ne les voie pas. Ils restent dans ton compte et reviennent quand tu te reconnectes. Si des modifications n’ont pas encore pu être envoyées, FlightTrip te prévient avant.</p>],
   ['Comment supprimer mon compte ?', <p>Page Compte, « Supprimer mon compte » (ou « Arrêter l’essai ») : le serveur efface tout ce qu’il garde. Tes voyages restent sur ton appareil.</p>],
 ];
 
