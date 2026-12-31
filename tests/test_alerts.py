@@ -13,7 +13,7 @@ from pywebpush import WebPushException
 from api import alerts as module
 from api.alerts import AlertError, Alerts, allowed
 from api.cities import Cities
-from api.prices import Prices
+from api.prices import Prices, flight_id
 
 cities = Cities()
 DAY = (date.today() + timedelta(days=60)).isoformat()
@@ -186,3 +186,34 @@ def test_vrai_chiffrement_accepte_par_la_bibliotheque(monkeypatch, tmp_path):
     assert url == SUB["endpoint"] and headers["authorization"].startswith("vapid ") and headers["ttl"] == "86400"
     import http_ece
     assert json.loads(http_ece.decrypt(k["data"], private_key=device, auth_secret=auth))["title"] == "Alerte activée : Japon"
+
+
+def test_alerte_suit_le_vol_choisi(setup):
+    prices, alerts, sent = setup
+    late = {"departure": f"{DAY}T20:00:00", "arrival": f"{DAY}T22:00:00", "segments": [{"flight": "AF2"}], "airlines": []}
+    choice = flight_id(late)
+
+    def offers(main1, chosen1, main2):
+        seen = datetime.now(timezone.utc)
+        for leg, offer in ((LEGS[0], {"price": main1, "options": [dict(late, price=chosen1)]}), (LEGS[1], {"price": main2})):
+            prices._rows("INSERT OR REPLACE INTO offers VALUES (?,?,?,?,?,?,?)",
+                         (*leg, seen.date().isoformat(), seen.isoformat(), json.dumps(offer)))
+
+    offers(400, 700, 400)
+    legs = [(*LEGS[0], choice), LEGS[1]]  # vol choisi au premier trajet seulement
+    status = turn_on(alerts, legs=legs)
+    assert status["below"] == 1045 and status["choices"] == f"{choice}|"  # 700 + 400, moins 5 %
+    assert prices.also_watch() == set(LEGS)
+    offers(100, 700, 400)  # seul le vol non choisi baisse
+    assert alerts.check() == 0
+
+    def without_choice(main1):
+        seen = datetime.now(timezone.utc)
+        prices._rows("INSERT OR REPLACE INTO offers VALUES (?,?,?,?,?,?,?)",
+                     (*LEGS[0], seen.date().isoformat(), seen.isoformat(), json.dumps({"price": main1})))
+
+    without_choice(100)  # le vol choisi n'est plus proposé : pas de fausse baisse à 500 €
+    assert prices.total(legs) is None and alerts.check() == 0
+    assert alerts.status(SUB["endpoint"], "t1")["below"] == 1045  # référence inchangée
+    offers(100, 500, 400)  # le vol choisi revient, en baisse : 900 €
+    assert alerts.check() == 1 and "900" in sent[-1]["title"]

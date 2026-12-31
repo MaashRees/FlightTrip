@@ -12,7 +12,7 @@ import { distanceKm } from '../lib/geo';
 import { setScene, useScene, useShowOnGlobe } from '../lib/scene';
 import { fromTrip } from '../lib/guide';
 import { deleteTrip, patchTrip, saveGuide, useTrips } from '../lib/store';
-import { addDays, filtersKey, filtersOf, hasFilters, legKey, peopleOf, legsOf, nightsOf, pickFlight, quoteMatches, today } from '../lib/trip';
+import { addDays, choicesKey, choicesOf, filtersKey, filtersOf, hasFilters, legKey, peopleOf, legsOf, nightsOf, pickFlight, quoteMatches, today } from '../lib/trip';
 import { dropAlert } from '../lib/push';
 import type { Trip } from '../lib/types';
 
@@ -33,18 +33,20 @@ function Details({ trip }: { trip: Trip }) {
   const signature = legs.map((l) => `${l.from.city.id}-${l.to.city.id}-${l.date}`).join();
   const filters = filtersOf(trip);
   const asked = filtersKey(filters);
+  const choices = choicesOf(trip, legs);
+  const chosen = choicesKey(choices);
   useShowOnGlobe(trip.stops.map((s) => s.city), trip.roundTrip);
 
   useEffect(() => {
     let live = true;
     setError('');
-    fetchQuote(legs, filters).then((quote) => live && patchTrip(trip.id, { quote }, false)).catch((e) => live && setError(e.message));
+    fetchQuote(legs, filters, choices).then((quote) => live && patchTrip(trip.id, { quote }, false)).catch((e) => live && setError(e.message));
     const files = trip.stops.flatMap((s) => (s.city.photo ? [s.city.photo.file] : []));
     if (files.some((f) => !trip.credits?.[f])) {
       photoCredits(files).then((credits) => patchTrip(trip.id, { credits: { ...trip.credits, ...credits } }, false));
     }
     return () => { live = false; };
-  }, [trip.id, signature, asked]);
+  }, [trip.id, signature, asked, chosen]);
 
   const history = quote?.history ?? [];
   const low = history.length > 1 ? history.reduce((a, b) => (b.total < a.total ? b : a)) : undefined;
@@ -83,7 +85,7 @@ function Details({ trip }: { trip: Trip }) {
             {missing.length < legs.length && (
               <p className="total">{price(known)}<small>{peopleOf(filters) > 1 ? `pour ${peopleOf(filters)} voyageurs` : 'par personne'}, {missing.length ? `${legs.length - missing.length} vols sur ${legs.length}` : plural(legs.length, 'vol')}</small></p>
             )}
-            {anyChosen && <p className="note">Total avec les vols que tu as choisis. La courbe et l’alerte suivent les vols proposés{quote.total !== null && known !== quote.total ? ` (${price(quote.total)} aujourd’hui)` : ''}.</p>}
+            {anyChosen && <p className="note">Total avec les vols que tu as choisis. La courbe et l’alerte les suivent aussi, tant qu’ils sont proposés.</p>}
             {missing.length > 0 && <p className="warning">{missing.some((l) => l.problem === 'error')
               ? 'Kiwi.com n’a pas répondu pour tous les vols. Rouvre ce voyage dans quelques minutes.'
               : missing.every((l) => l.problem === 'later')

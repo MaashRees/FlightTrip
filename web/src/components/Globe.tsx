@@ -147,13 +147,14 @@ export default function Globe() {
     const m = map.current;
     if (!m) return;
     const { clientWidth: w, clientHeight: h } = m.getContainer();
-    const all = detail ? [...cities, ...path] : [];
-    // À l'échelle d'une région, on cadre au plus près ; à l'échelle du monde, on montre le globe
-    if (all.length && all.every((p) => distanceKm(all[0], p) < 2500)) {
+    const all = detail ? [...cities, ...path] : cities;
+    // À l'échelle d'une région, on cadre au plus près ; à l'échelle du monde, on montre le globe.
+    // Un voyage en avion reste à l'échelle des pays (zoom 6 au plus), un carnet peut aller jusqu'aux rues.
+    if (all.length > 1 && all.every((p) => distanceKm(all[0], p) < 2500)) {
       const lngs = all.map((p) => all[0].lng + ((p.lng - all[0].lng + 540) % 360) - 180), lats = all.map((p) => p.lat);
       m.fitBounds([Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)], {
         padding: { top: 48, bottom: 56, left: Math.min(60, w * 0.12), right: Math.min(110, w * 0.2) },
-        maxZoom: 11, duration: animate && !calm() ? 1100 : 0,
+        maxZoom: detail ? 11 : 6, duration: animate && !calm() ? 1100 : 0,
       });
       return;
     }
@@ -283,10 +284,19 @@ export default function Globe() {
     m.resize(); // la zone du globe vient de s'agrandir
     const size = Math.min(m.getContainer().clientWidth, m.getContainer().clientHeight);
 
+    // Zoom de croisière d'un vol : tout le trajet à l'écran, de près pour un vol court (globe entier au plus loin)
+    const cruise = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
+      const far = zoomForRadius(size * 0.8, (a.lat + b.lat) / 2);
+      if (distanceKm(a, b) > 2500) return far;
+      const near = m.cameraForBounds([[Math.min(a.lng, b.lng), Math.min(a.lat, b.lat)], [Math.max(a.lng, b.lng), Math.max(a.lat, b.lat)]],
+        { padding: Math.min(80, size * 0.2) })?.zoom;
+      return near === undefined ? far : Math.max(far, Math.min(6, near));
+    };
+
     (async () => {
       m.stop();
       if (!calm()) {
-        m.easeTo({ center: [path[0].lng, path[0].lat], zoom: zoomForRadius(size * 0.8, path[0].lat), duration: 900 });
+        m.easeTo({ center: [path[0].lng, path[0].lat], zoom: path.length > 1 ? cruise(path[0], path[1]) : zoomForRadius(size * 0.8, path[0].lat), duration: 900 });
         await wait(950, signal);
       }
       for (let i = 1; i < path.length && !signal.aborted; i++) {
@@ -299,6 +309,7 @@ export default function Globe() {
           const ms = 1500 + Math.min(2600, distance / 3.6);
           // Plus le vol est long, plus la caméra prend de la hauteur au milieu
           const rise = Math.min(0.42, distance / 20000);
+          const base = cruise(a, b);
           await new Promise<void>((ok) => {
             const t0 = performance.now();
             const step = (now: number) => {
@@ -310,7 +321,8 @@ export default function Globe() {
               plane.setLngLat(here).setRotation(bearing(pts[n], pts[n + 1]));
               if (!plane.getElement().isConnected) plane.addTo(m);
               flown.setData({ type: 'FeatureCollection', features: [...done, line([...pts.slice(0, n + 1), here])] });
-              m.jumpTo({ center: here, zoom: zoomForRadius(size * (0.8 - rise * Math.sin(Math.PI * e)), here[1]) });
+              const height = (0.8 - rise * Math.sin(Math.PI * e)) / 0.8; // la caméra monte au milieu du vol
+              m.jumpTo({ center: here, zoom: distance > 2500 ? zoomForRadius(size * 0.8 * height, here[1]) : base + Math.log2(height) });
               t < 1 ? requestAnimationFrame(step) : ok();
             };
             requestAnimationFrame(step);

@@ -216,3 +216,19 @@ def test_base_d_avant_les_filtres_reprise(fake, tmp_path):
     db.close()
     q = Prices(cities.get).quote([(PARIS, TOKYO, DAY)])
     assert q["total"] == 610 and fake[1] == []  # prix d'avant gardé, pas de nouvelle recherche
+
+
+def test_total_et_courbe_suivent_le_vol_choisi(fake):
+    answers, _ = fake
+    cheap = flight("CDG", "HND", 400)
+    late = flight("CDG", "HND", 650)
+    late["outbound"].update(departureTime=f"{DAY}T20:00:00", arrivalTime=f"{DAY}T22:00:00")
+    answers["Paris", "Tokyo"] = [cheap, late]
+    p = Prices(cities.get)
+    offer = p.quote([(PARIS, TOKYO, DAY)])["legs"][0]["offer"]
+    choice = prices_module.flight_id(offer["options"][0])
+    q = p.quote([(PARIS, TOKYO, DAY)], "", [choice])
+    assert q["total"] == 650 and q["history"][-1]["total"] == 650
+    assert p.quote([(PARIS, TOKYO, DAY)], "", ["vol-disparu"])["total"] == 400  # plus proposé : le vol proposé
+    assert p.total([(PARIS["id"], TOKYO["id"], DAY.isoformat(), "", choice)]) == 650
+    assert p.total([(PARIS["id"], TOKYO["id"], DAY.isoformat(), "", "vol-disparu")]) is None  # l'alerte attend

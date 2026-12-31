@@ -3,6 +3,9 @@ export const country = (cc: string) => regions.of(cc) ?? cc;
 
 const euro = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 export const price = (n: number) => euro.format(n);
+const cents = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Un montant du budget : avec ses centimes s'il en a (120,50 €), sinon en euros ronds. */
+export const money = (n: number) => (Math.abs(n - Math.round(n)) < 0.005 ? price(Math.round(n)) : cents.format(n));
 
 const num = new Intl.NumberFormat('fr-FR');
 export const km = (n: number) => `${num.format(Math.round(n))} km`;
