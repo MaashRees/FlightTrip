@@ -70,11 +70,13 @@ def _call(fly_from: str, fly_to: str, first: date, last: date) -> list[dict]:
         raise KiwiError(f"{type(e).__name__}: {e}") from e
 
 
-def search(origin: tuple, dest: tuple, first: date, last: date, wider: tuple | None = None) -> list[dict]:
+def search(origin: tuple, dest: tuple, first: date, last: date, wider: tuple | None = None,
+           spend=lambda: None) -> list[dict]:
     """Vols du moins cher au plus cher. `origin` et `dest` : (nom, (lat, lng)).
 
     Premier essai avec les noms, pour couvrir tous les aéroports d'une ville. Sans
     résultat valable, second et dernier essai avec les codes, sur les dates `wider`.
+    `spend` est appelé avant chaque appel à Kiwi ; il lève KiwiError pour l'empêcher.
     """
     def keep(found):
         good = [
@@ -83,12 +85,14 @@ def search(origin: tuple, dest: tuple, first: date, last: date, wider: tuple | N
         ]
         return sorted(good, key=lambda i: i["price"])
 
+    spend()
     flights = keep(_call(origin[0], dest[0], first, last))
     if flights:
         return flights
     a, b = nearest_airport(origin[1]), nearest_airport(dest[1])
     if a == b:
         return []
+    spend()
     found = _call(a, b, *(wider or (first, last)))
     return sorted(
         (i for i in found if i["outbound"]["from"] == a and i["outbound"]["to"] == b),

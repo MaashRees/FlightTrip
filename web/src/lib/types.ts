@@ -9,8 +9,8 @@ export type Offer = {
 };
 export type QuoteLeg = {
   from: number; to: number; date: string; seen_at: string | null; offer: Offer | null;
-  /** `none` : aucun vol trouvé. `error` : la recherche a échoué. */
-  problem: 'none' | 'error' | null;
+  /** `none` : aucun vol trouvé. `error` : la recherche a échoué. `later` : vol pas encore en vente. */
+  problem: 'none' | 'error' | 'later' | null;
 };
 export type Quote = {
   demo: boolean; currency: string; total: number | null; legs: QuoteLeg[];

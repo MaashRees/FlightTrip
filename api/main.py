@@ -3,23 +3,32 @@
 import os
 import threading
 from contextlib import asynccontextmanager
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field, field_validator
 
 from . import demo_prices
 from .alerts import AlertError, Alerts
 from .cities import Cities, fold
 from .geo import haversine_km, length, shortest_order
+from .limits import Limiter, client_ip
 from .prices import Prices
 
 STATIC_DIR = Path(os.getenv("STATIC_DIR", Path(__file__).parent.parent / "web" / "dist"))
 MAX_STOPS = 20
 DEMO = os.getenv("PRICE_SOURCE") == "demo"
+MAX_DAYS_AHEAD = 3 * 366  # un tour du monde dure rarement plus ; au-delà d'un an, aucun prix n'est cherché
+# Adresse publique du site, donnée aux services de notification. Sinon : celle de la demande.
+PUBLIC_URL = os.getenv("PUBLIC_URL", "").rstrip("/")
+
+# Limites par visiteur (adresse IP), réglables sans toucher au code
+requests_limit = Limiter(int(os.getenv("API_PER_MINUTE") or 240), 60)
+kiwi_limit = Limiter(int(os.getenv("KIWI_PER_VISITOR_HOUR") or 40), 3600)
+alerts_limit = Limiter(int(os.getenv("ALERTS_PER_VISITOR_HOUR") or 20), 3600)
 
 CSP = "; ".join([
     "default-src 'self'",
@@ -28,8 +37,9 @@ CSP = "; ".join([
     "https://fr.wikipedia.org https://tiles.openfreemap.org",
     "style-src 'self' 'unsafe-inline'",  # MapLibre positionne ses marqueurs ainsi
     "worker-src 'self' blob:",
-    "object-src 'none'", "base-uri 'self'", "frame-ancestors 'none'",
+    "object-src 'none'", "base-uri 'self'", "frame-ancestors 'none'", "form-action 'self'",
 ])
+PERMISSIONS = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 
 cities = Cities()
 prices = Prices(cities.get)
@@ -43,16 +53,33 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="FlightTrip", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
+# Documentation de l'API : seulement si API_DOCS=1, pour ne pas décrire l'API à tout le monde
+DOCS = os.getenv("API_DOCS") == "1"
+app = FastAPI(
+    title="FlightTrip", lifespan=lifespan,
+    docs_url="/api/docs" if DOCS else None, openapi_url="/api/openapi.json" if DOCS else None, redoc_url=None,
+)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+
+def too_many(message: str) -> HTTPException:
+    return HTTPException(429, message, headers={"Retry-After": "60"})
 
 
 @app.middleware("http")
 async def headers(request: Request, call_next):
-    response = await call_next(request)
     path = request.url.path
+    if path.startswith("/api/") and path != "/api/health" and not requests_limit.take(client_ip(request)):
+        response = JSONResponse({"detail": "Trop de demandes d'un coup. Réessaie dans une minute."}, 429,
+                                headers={"Retry-After": "60"})
+    else:
+        response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = PERMISSIONS
+    response.headers["X-Frame-Options"] = "DENY"
+    if request.url.scheme == "https":  # le proxy de Coolify transmet le schéma (--proxy-headers)
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
     if path != "/api/docs":
         response.headers["Content-Security-Policy"] = CSP
     if path.startswith("/assets/") and response.status_code == 200:
@@ -73,6 +100,13 @@ class LegIn(BaseModel):
     from_id: int
     to_id: int
     date: date
+
+    @field_validator("date")
+    @classmethod
+    def not_too_far(cls, day: date) -> date:
+        if day > date.today() + timedelta(days=MAX_DAYS_AHEAD):
+            raise ValueError(f"date à plus de {MAX_DAYS_AHEAD} jours")
+        return day
 
 
 class QuoteIn(BaseModel):
@@ -136,9 +170,15 @@ def optimize(body: RouteIn):
 
 
 @app.post("/api/quotes")
-def quotes(body: QuoteIn):
+def quotes(body: QuoteIn, request: Request):
     legs = [(city(l.from_id), city(l.to_id), l.date) for l in body.legs]
-    return demo_prices.quote(legs, date.today()) if DEMO else prices.quote(legs)
+    if DEMO:
+        return demo_prices.quote(legs, date.today())
+    # Seuls les vols sans prix récent coûtent une recherche chez Kiwi : ce sont eux qu'on compte.
+    stale = prices.stale([(a["id"], b["id"], d.isoformat()) for a, b, d in legs])
+    if not kiwi_limit.take(client_ip(request), stale):
+        raise too_many("Tu as demandé beaucoup de prix en peu de temps. Réessaie dans une heure.")
+    return prices.quote(legs)
 
 
 @app.get("/api/alerts/key")
@@ -155,11 +195,13 @@ def alert_status(body: AlertRef):
 def alert_on(body: AlertIn, request: Request):
     if DEMO:
         raise HTTPException(409, "Pas d'alerte sur des prix fictifs.")
+    if not alerts_limit.take(client_ip(request)):
+        raise too_many("Trop d'alertes activées en peu de temps. Réessaie dans une heure.")
     keys = [(city(l.from_id)["id"], city(l.to_id)["id"], l.date.isoformat()) for l in body.legs]
     if min(k[2] for k in keys) < date.today().isoformat():
         raise HTTPException(409, "La date de départ est passée.")
     # Les services de notification exigent une adresse de contact : celle du site.
-    origin = f"https://{request.url.hostname}"
+    origin = PUBLIC_URL or f"https://{request.url.hostname}"
     try:
         return alerts.turn_on(body.subscription.model_dump(), body.trip_id, body.name, keys, origin, body.confirm)
     except AlertError as e:

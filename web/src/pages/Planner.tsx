@@ -111,7 +111,7 @@ function Editor({ existing }: { existing?: Trip }) {
           <p role="status" className="note">{message}</p>
           <label className="check"><input type="checkbox" checked={roundTrip} onChange={(e) => { setRoundTrip(e.target.checked); setMessage(''); }} />Revenir à {cities[0].name}</label>
           <div className="fields">
-            <label>Date de départ<input type="date" value={start} min={today()} required onChange={(e) => e.target.value && setStart(e.target.value)} /></label>
+            <label>Date de départ<input type="date" value={start} min={today()} max={addDays(today(), 3 * 366)} required onChange={(e) => e.target.value && setStart(e.target.value)} /></label>
             <label>Nom du voyage<input value={name} maxLength={60} placeholder="Mon tour du monde" onChange={(e) => setName(e.target.value)} /></label>
           </div>
           <button className="button" onClick={save}>{existing ? 'Enregistrer' : 'Créer le voyage'}</button>

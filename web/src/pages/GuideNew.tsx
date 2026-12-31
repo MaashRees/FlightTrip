@@ -47,7 +47,7 @@ export function GuideNew() {
       </section>
       <section aria-labelledby="recu">
         <h2 id="recu">J’ai reçu un carnet</h2>
-        <p className="note">Ouvre le fichier envoyé par un ami, ou depuis un autre de tes appareils.</p>
+        <p className="note">Ouvre le fichier envoyé par un ami, ou depuis un autre de tes appareils. <Link href="/aide">Comment partager un carnet ?</Link></p>
         <label className="secondary file">
           <Icon name="book" />Ouvrir un carnet
           <input type="file" accept=".json,application/json" onChange={async (e) => {

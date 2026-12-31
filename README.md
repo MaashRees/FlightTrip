@@ -4,6 +4,10 @@ FlightTrip aide à préparer un voyage à plusieurs étapes (tour du monde, ann�
 
 Les prix viennent de l'[accès officiel de Kiwi.com](https://www.kiwi.com/en/pages/mcp/) (`https://mcp.kiwi.com`), public et sans clé. Il est prévu pour les assistants et Kiwi ne publie pas de conditions pour d'autres usages : garder de petits volumes, et demander leur accord (affiliates@kiwi.com) avant une ouverture au grand public.
 
+## Aide
+
+Le mode d'emploi et les questions fréquentes sont dans l'application, à l'adresse `/aide` (lien en bas de l'accueil) : voyages en avion, suivi des prix et alertes, carnets de route, partage d'un carnet, usage sans réseau, installation.
+
 ## Carnets de route
 
 Un carnet prépare un voyage jour par jour, avec ou sans vols, avec ou sans dates. Une étape dure un jour ou plusieurs mois.
@@ -47,8 +51,15 @@ Aucune variable d'environnement n'est obligatoire. Le contrôle de santé est d�
 |---|---|---|
 | `PORT` | `8000` | Port d'écoute, à garder identique au port déclaré dans Coolify |
 | `DATA_DIR` | `/data` | Dossier de l'historique des prix (SQLite) |
-| `KIWI_MAX_PER_DAY` | `400` | Nombre maximal de recherches envoyées à Kiwi.com par jour |
+| `KIWI_MAX_PER_DAY` | `400` | Nombre maximal d'appels à Kiwi.com par jour. Les visiteurs n'en utilisent que les trois quarts : le reste est gardé pour le relevé quotidien et les alertes |
+| `KIWI_PER_VISITOR_HOUR` | `40` | Nouveaux vols qu'un visiteur peut faire chercher par heure. Les prix déjà connus ne comptent pas |
+| `ALERTS_PER_VISITOR_HOUR` | `20` | Alertes qu'un visiteur peut activer par heure |
+| `API_PER_MINUTE` | `240` | Demandes à l'API par visiteur et par minute, toutes adresses confondues |
+| `PUBLIC_URL` | vide | Adresse publique du site (`https://flighttrip.example`), donnée aux services de notification. Sinon : l'adresse demandée |
+| `API_DOCS` | vide | `1` publie la documentation de l'API sur `/api/docs` |
 | `PRICE_SOURCE` | vide | `demo` remplace Kiwi.com par des prix fictifs, signalés dans l'application |
+
+Un visiteur est reconnu à son adresse IP, lue à la fin de l'en-tête `X-Forwarded-For` ajouté par le proxy de Coolify. Les limites sont gardées en mémoire et repartent de zéro à chaque redémarrage.
 
 ### Notifications
 

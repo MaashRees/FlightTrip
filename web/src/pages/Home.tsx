@@ -62,6 +62,7 @@ export function Home() {
         </>
       )}
       <Install />
+      <Link href="/aide" className="secondary"><Icon name="help" />Aide et questions fréquentes</Link>
       <footer>Tes voyages et tes carnets sont enregistrés sur cet appareil. Si tu actives une alerte, le serveur garde le nom et les vols du voyage concerné. Villes : GeoNames. Lieux : Wikipédia. Photos : Wikimedia Commons.</footer>
     </main>
   );

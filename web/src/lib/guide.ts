@@ -45,6 +45,14 @@ export function directions(places: Place[]): string | null {
   if (pts.length > 2) q.set('waypoints', pts.slice(1, -1).join('|'));
   return `https://www.google.com/maps/dir/?${q}`;
 }
+/** Nom du site d'un lien, affiché à côté : un carnet reçu peut pointer vers n'importe où. */
+export function siteOf(link: string): string {
+  try {
+    return new URL(link).hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
 export const mapsLink = (p: Place) =>
   `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query: onMap(p) ? `${p.lat},${p.lng}` : p.name })}`;
 
