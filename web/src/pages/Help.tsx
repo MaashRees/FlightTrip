@@ -10,7 +10,7 @@ const GUIDE: [string, ReactNode][] = [
     <p>Touche « Nouveau voyage en avion », choisis ta ville de départ puis ajoute tes étapes. Pour chaque étape, indique le nombre de nuits.</p>
     <p>Change l’ordre au doigt, ou touche « Raccourcir le trajet » : FlightTrip garde ton départ et cherche l’ordre le plus court.</p>
     <p>Choisis la date de départ et donne un nom au voyage. Les prix de chaque vol apparaissent en quelques secondes, avec les horaires, les escales, les bagages compris et un lien vers le vol sur Kiwi.com.</p>
-    <p>Sous chaque vol, « Voir les autres vols » propose d’autres horaires du même jour : direct, plus rapide, plus tôt ou plus tard.</p>
+    <p>Sous chaque vol, « Voir les autres vols » propose d’autres horaires du même jour : direct, plus rapide, plus tôt ou plus tard. « Choisir ce vol » le met à la place du moins cher dans le total ; « Reprendre le moins cher » annule. La courbe et l’alerte suivent toujours les vols les moins chers.</p>
   </>],
   ['Filtrer les vols', <>
     <p>Ouvre « Filtres des vols » en créant ou en modifiant un voyage : nombre de voyageurs, classe, vols directs ou nombre d’escales, heure de départ, durée de vol, bagage cabine ou en soute.</p>

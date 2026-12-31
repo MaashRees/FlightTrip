@@ -51,6 +51,7 @@ def quote(legs: list[tuple[dict, dict, date]], today: date, adults: int = 1) -> 
             _offer(a, b, day, round(price * 1.35), max(0, stops - 1), 15, km),
             _offer(a, b, day, round(price * 1.1), stops + 1, 20, km),
         ]
+        offer["others"] = [_offer(a, b, day, round(price * 1.5), stops, 12, km)]
         result.append({"from": a["id"], "to": b["id"], "date": day.isoformat(), "problem": None, "seen_at": None,
                        "offer": offer})
     history = []

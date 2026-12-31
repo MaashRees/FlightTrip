@@ -1,4 +1,4 @@
-import type { Filters, Leg, Trip } from './types';
+import type { Filters, Leg, Offer, QuoteLeg, Trip } from './types';
 
 export const DEFAULT_FILTERS: Filters = {
   adults: 1, cabin: 'M', maxStops: null, hours: 'any', maxHours: null, cabinBag: false, checkedBag: false,
@@ -45,4 +45,25 @@ export function quoteMatches(trip: Trip): boolean {
   return !!q && q.legs.length === legs.length &&
     (q.asked ?? filtersKey(DEFAULT_FILTERS)) === filtersKey(filtersOf(trip)) &&
     q.legs.every((l, i) => l.from === legs[i].from.city.id && l.to === legs[i].to.city.id && l.date === legs[i].date);
+}
+
+/** Repère d'un vol, stable d'un jour à l'autre quand son prix change. */
+export const flightId = (o: Offer) =>
+  [o.departure, o.arrival, (o.segments ?? []).map((s) => s.flight).join('+') || o.airlines.join('+')].join('|');
+export const legKey = (l: { from: number; to: number; date: string }) => `${l.from}-${l.to}-${l.date}`;
+
+/** Le vol retenu pour un trajet : celui choisi s'il est encore proposé, sinon le moins cher. */
+export function pickFlight(q: QuoteLeg | undefined, choice: string | undefined):
+  { offer: Offer | null; chosen: boolean; lost: boolean } {
+  const cheapest = q?.offer ?? null;
+  if (!cheapest || !choice || choice === flightId(cheapest)) return { offer: cheapest, chosen: false, lost: false };
+  const found = [...(cheapest.options ?? []), ...(cheapest.others ?? [])].find((o) => flightId(o) === choice);
+  return found ? { offer: found, chosen: true, lost: false } : { offer: cheapest, chosen: false, lost: true };
+}
+
+/** Total avec les vols choisis ; null s'il manque un prix. */
+export function chosenTotal(trip: Trip): number | null {
+  const q = trip.quote;
+  if (!q || q.total === null) return null;
+  return q.legs.reduce((n, l) => n + (pickFlight(l, trip.choices?.[legKey(l)]).offer?.price ?? 0), 0);
 }

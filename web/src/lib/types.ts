@@ -15,6 +15,8 @@ export type Offer = {
   segments?: Segment[]; bags?: { personal: number; cabin: number; checked: number };
   /** Autres vols proposés pour le même trajet, par heure de départ. */
   options?: Offer[];
+  /** Les vols restants trouvés ce jour-là, pour qu'on puisse en choisir un. */
+  others?: Offer[];
 };
 /** Filtres de recherche des vols, les mêmes pour tout le voyage. */
 export type Filters = {
@@ -39,6 +41,8 @@ export type Quote = {
 };
 export type Trip = {
   id: string; name: string; start: string; roundTrip: boolean; stops: Stop[]; quote?: Quote; filters?: Filters;
+  /** Vol choisi à la place du moins cher, par trajet ('départ-arrivée-jour' → repère du vol). */
+  choices?: Record<string, string>;
   /** Auteur et licence, par nom de fichier. */
   credits?: Record<string, string>;
   /** Dernière modification, en millisecondes : sert à la synchronisation. */
