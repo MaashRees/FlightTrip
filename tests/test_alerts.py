@@ -17,7 +17,7 @@ from api.prices import Prices
 
 cities = Cities()
 DAY = (date.today() + timedelta(days=60)).isoformat()
-LEGS = [(1, 2, DAY), (2, 1, DAY)]
+LEGS = [(1, 2, DAY, ""), (2, 1, DAY, "")]
 SUB = {"endpoint": "https://fcm.googleapis.com/fcm/send/abc", "keys": {"p256dh": "x", "auth": "y"}}
 
 
@@ -33,7 +33,7 @@ def setup(monkeypatch, tmp_path):
 def put(prices, total, age=timedelta(0)):
     seen = datetime.now(timezone.utc) - age
     for leg in LEGS:
-        prices._rows("INSERT OR REPLACE INTO offers VALUES (?,?,?,?,?,?)",
+        prices._rows("INSERT OR REPLACE INTO offers VALUES (?,?,?,?,?,?,?)",
                      (*leg, seen.date().isoformat(), seen.isoformat(), json.dumps({"price": total // 2})))
 
 
@@ -124,9 +124,22 @@ def test_vols_suivis_tant_que_l_alerte_est_active(setup):
 
 def test_depart_passe_supprime(setup):
     _, alerts, sent = setup
-    turn_on(alerts, legs=[(1, 2, (date.today() - timedelta(days=1)).isoformat())])
+    turn_on(alerts, legs=[(1, 2, (date.today() - timedelta(days=1)).isoformat(), "")])
     alerts.check()
     assert alerts.status(SUB["endpoint"], "t1") == {"on": False} and len(sent) == 1
+
+
+def test_alerte_d_avant_les_filtres_suit_toujours_son_voyage(setup):
+    prices, alerts, sent = setup
+    put(prices, 1000)
+    turn_on(alerts)
+    old_legs = json.dumps([list(leg[:3]) for leg in LEGS])  # enregistrée avant l'arrivée des filtres
+    prices._rows("UPDATE alerts SET legs=?", (old_legs,))
+    status = alerts.status(SUB["endpoint"], "t1")
+    assert status["legs"] == f"1-2-{DAY},2-1-{DAY}" and status["filters"] == ""
+    assert prices.also_watch() == set(LEGS)
+    put(prices, 900)
+    assert alerts.check() == 1 and "900" in sent[-1]["title"]
 
 
 def test_cle_conservee_au_redemarrage(setup):

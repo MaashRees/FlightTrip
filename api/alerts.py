@@ -52,6 +52,11 @@ def allowed(endpoint: str) -> bool:
         host in PUSH_HOSTS or host.endswith(PUSH_DOMAINS))
 
 
+def full(leg: list) -> tuple:
+    """(départ, arrivée, jour, filtres). Les alertes d'avant les filtres n'en ont pas."""
+    return tuple(leg) if len(leg) == 4 else (*leg, "")
+
+
 def euros(n: int) -> str:
     return f"{n:,}".replace(",", "\u202f") + "\u00a0€"
 
@@ -106,6 +111,7 @@ class Alerts:
     def turn_on(self, subscription: dict, trip_id: str, name: str, legs: list[tuple], origin: str, confirm: bool,
                 user_id: str | None = None) -> dict:
         endpoint = subscription["endpoint"]
+        legs = [full(leg) for leg in legs]
         if not allowed(endpoint):
             raise AlertError("Ce navigateur utilise un service de notification non pris en charge.")
         others = self.rows("SELECT COUNT(*) FROM alerts WHERE endpoint=? AND trip_id<>?", (endpoint, trip_id))[0][0]
@@ -144,9 +150,10 @@ class Alerts:
         if not found:
             return {"on": False}
         name, legs, reference = found[0]
+        legs = [full(leg) for leg in json.loads(legs)]
         return {
             "on": True, "name": name, "below": threshold(reference),
-            "legs": ",".join("-".join(map(str, leg)) for leg in json.loads(legs)),
+            "legs": ",".join("-".join(map(str, leg[:3])) for leg in legs), "filters": legs[0][3],
         }
 
     def owner(self, endpoint: str, trip_id: str) -> tuple[bool, str | None]:
@@ -168,7 +175,7 @@ class Alerts:
     def _all(self) -> list[tuple]:
         """Alertes dont le compte est actif : celles d'un essai terminé sont en pause."""
         alerts = self.rows("SELECT endpoint, trip_id, name, legs, reference, subscription, origin, user_id FROM alerts")
-        return [(e, t, n, [tuple(leg) for leg in json.loads(l)], r, s, o)
+        return [(e, t, n, [full(leg) for leg in json.loads(l)], r, s, o)
                 for e, t, n, l, r, s, o, u in alerts if self.is_active(u)]
 
     def watched_keys(self) -> set[tuple]:

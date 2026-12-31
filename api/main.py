@@ -11,6 +11,8 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
+from typing import Literal
+
 from pydantic import BaseModel, Field, field_validator
 
 from . import account_routes, demo_prices
@@ -19,7 +21,7 @@ from .alerts import AlertError, Alerts
 from .cities import Cities, fold
 from .geo import haversine_km, length, shortest_order
 from .limits import Limiter, client_ip
-from .prices import Prices
+from .prices import Prices, signature
 
 STATIC_DIR = Path(os.getenv("STATIC_DIR", Path(__file__).parent.parent / "web" / "dist"))
 MAX_STOPS = 20
@@ -154,8 +156,20 @@ class LegIn(BaseModel):
         return day
 
 
+class FiltersIn(BaseModel):
+    """Filtres de recherche d'un voyage, les mêmes pour tous ses vols."""
+    adults: int = Field(1, ge=1, le=9)
+    cabin: Literal["M", "W", "C", "F"] = "M"  # économique, premium, affaires, première
+    max_stops: int | None = Field(None, ge=0, le=2)
+    hours: Literal["any", "morning", "afternoon", "evening"] = "any"  # heure de départ
+    max_hours: int | None = Field(None, ge=1, le=48)  # durée de vol maximale
+    cabin_bag: bool = False
+    checked_bag: bool = False
+
+
 class QuoteIn(BaseModel):
     legs: list[LegIn] = Field(min_length=1, max_length=MAX_STOPS)
+    filters: FiltersIn = FiltersIn()
 
 
 class PushKeys(BaseModel):
@@ -217,10 +231,11 @@ def optimize(body: RouteIn):
 @app.post("/api/quotes")
 def quotes(body: QuoteIn, request: Request):
     legs = [(city(l.from_id), city(l.to_id), l.date) for l in body.legs]
+    filters = signature(**body.filters.model_dump())
     if DEMO:
-        return demo_prices.quote(legs, date.today())
+        return demo_prices.quote(legs, date.today(), body.filters.adults)
     # Seuls les vols sans prix récent coûtent une recherche chez Kiwi : ce sont eux qu'on compte.
-    stale = prices.stale([(a["id"], b["id"], d.isoformat()) for a, b, d in legs])
+    stale = prices.stale([(a["id"], b["id"], d.isoformat(), filters) for a, b, d in legs])
     if user := account_routes.member(request):
         if not kiwi_member_limit.take(f"user:{user['id']}", stale):
             raise too_many("Tu as utilisé tes recherches de prix du jour. Les prix déjà trouvés restent visibles ; réessaie demain.")
@@ -229,7 +244,7 @@ def quotes(body: QuoteIn, request: Request):
             raise too_many("Tu as utilisé tes recherches de prix du jour. Avec l'essai gratuit de 7 jours, tu en as bien plus.",
                            "visitor_quota")
         raise too_many("Tu as utilisé tes recherches de prix du jour. Les prix déjà trouvés restent visibles ; réessaie demain.")
-    return prices.quote(legs)
+    return prices.quote(legs, filters)
 
 
 @app.get("/api/alerts/key")
@@ -258,7 +273,8 @@ def alert_on(body: AlertIn, request: Request):
             raise AccountError("Les alertes demandent un compte : commence l'essai gratuit de 7 jours.", 403, "account_needed")
     if not alerts_limit.take(client_ip(request)):
         raise too_many("Trop d'alertes activées en peu de temps. Réessaie dans une heure.")
-    keys = [(city(l.from_id)["id"], city(l.to_id)["id"], l.date.isoformat()) for l in body.legs]
+    filters = signature(**body.filters.model_dump())
+    keys = [(city(l.from_id)["id"], city(l.to_id)["id"], l.date.isoformat(), filters) for l in body.legs]
     if min(k[2] for k in keys) < date.today().isoformat():
         raise HTTPException(409, "La date de départ est passée.")
     # Les services de notification exigent une adresse de contact : celle du site.

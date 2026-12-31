@@ -31,7 +31,7 @@ client = TestClient(main.app)
 def calls(monkeypatch):
     """Faux Kiwi qui ne trouve aucun vol : chaque vol coûte donc deux appels (noms, puis codes)."""
     made = []
-    monkeypatch.setattr(kiwi, "_call", lambda a, b, first, last: made.append((a, b)) or [])
+    monkeypatch.setattr(kiwi, "_call", lambda a, b, first, last, extra=None: made.append((a, b)) or [])
     return made
 
 
@@ -135,7 +135,7 @@ def test_part_du_quota_gardee_pour_le_releve(calls, monkeypatch, tmp_path):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.setattr(prices_module, "MAX_PER_DAY", 4)  # visiteurs : 3 appels au plus
     p = Prices(cities.get)
-    key = (PARIS["id"], TOKYO["id"], DAY.isoformat())
+    key = (PARIS["id"], TOKYO["id"], DAY.isoformat(), "")
     p.count = (date.today(), 2)
     with pytest.raises(kiwi.KiwiError):
         p.refresh(key)  # un visiteur : le second appel dépasserait sa part
