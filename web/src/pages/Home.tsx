@@ -2,6 +2,7 @@ import { Link, useLocation } from 'wouter';
 import { Icon } from '../components/Icon';
 import { CitySearch } from '../components/CitySearch';
 import { Install } from '../components/Install';
+import { daysLeft, isMember, useAccount } from '../lib/account';
 import { Picture } from '../components/Picture';
 import { fullDate, plural, price } from '../lib/format';
 import { useShowOnGlobe } from '../lib/scene';
@@ -18,6 +19,7 @@ export function Home() {
   const [, go] = useLocation();
   useShowOnGlobe([], false);
   const begin = (c: City) => { startDraft([c]); go('/nouveau'); };
+  const me = useAccount();
 
   return (
     <main className="panel">
@@ -62,8 +64,29 @@ export function Home() {
         </>
       )}
       <Install />
+      {me?.enabled && <AccountCard />}
       <Link href="/aide" className="secondary"><Icon name="help" />Aide et questions fréquentes</Link>
-      <footer>Tes voyages et tes carnets sont enregistrés sur cet appareil. Si tu actives une alerte, le serveur garde le nom et les vols du voyage concerné. Villes : GeoNames. Lieux : Wikipédia. Photos : Wikimedia Commons.</footer>
+      <footer>{isMember(me)
+        ? 'Tes voyages et tes carnets sont enregistrés sur cet appareil et copiés sur le serveur pour la synchronisation.'
+        : 'Tes voyages et tes carnets sont enregistrés sur cet appareil.'} Si tu actives une alerte, le serveur garde le nom et les vols du voyage concerné. Villes : GeoNames. Lieux : Wikipédia. Photos : Wikimedia Commons.</footer>
     </main>
+  );
+}
+
+/** Essai, compte ou rien : une ligne vers la page Compte. */
+function AccountCard() {
+  const user = useAccount()?.user;
+  if (!user) {
+    return (
+      <Link href="/compte" className="install"><Icon name="sync" /><span><strong>Essai gratuit de 7 jours</strong><br />Tes voyages sur tous tes appareils, le partage des carnets par lien et les alertes de prix.</span></Link>
+    );
+  }
+  if (user.kind === 'trial' && !user.active) {
+    return <Link href="/compte" className="install warning"><Icon name="user" /><span><strong>Ton essai est terminé</strong><br />La synchronisation est en pause. Crée ton compte pour la reprendre.</span></Link>;
+  }
+  return (
+    <Link href="/compte" className="secondary"><Icon name="user" />
+      {user.kind === 'trial' ? `Essai : encore ${daysLeft(user)} jour${daysLeft(user) > 1 ? 's' : ''}` : 'Mon compte'}
+    </Link>
   );
 }

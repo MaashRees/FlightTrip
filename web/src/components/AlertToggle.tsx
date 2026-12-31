@@ -5,11 +5,14 @@ import { currentSubscription, pushSupported, subscribe } from '../lib/push';
 import type { Leg, Trip } from '../lib/types';
 import { Icon } from './Icon';
 import { installed, isApple } from './Install';
+import { Link } from 'wouter';
+import { isMember, useAccount } from '../lib/account';
 
 export function AlertToggle({ trip, legs, signature }: { trip: Trip; legs: Leg[]; signature: string }) {
   const [state, setState] = useState<AlertState>({ on: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const me = useAccount();
 
   // État réel sur le serveur. Si le voyage a changé depuis, l'alerte suit.
   useEffect(() => {
@@ -18,7 +21,10 @@ export function AlertToggle({ trip, legs, signature }: { trip: Trip; legs: Leg[]
       const sub = await currentSubscription();
       if (!sub) return;
       let s = await alertStatus(sub.endpoint, trip.id);
-      if (s.on && (s.legs !== signature || s.name !== trip.name)) s = await alertOn(sub, trip.id, trip.name, legs, false);
+      if (s.on && (s.legs !== signature || s.name !== trip.name)) {
+        // En cas d'échec, l'alerte reste affichée comme active : on peut toujours la couper
+        s = await alertOn(sub, trip.id, trip.name, legs, false).catch(() => s);
+      }
       if (live) setState(s);
     })().catch(() => {}); // hors ligne : le bouton reste utilisable plus tard
     return () => { live = false; };
@@ -28,6 +34,15 @@ export function AlertToggle({ trip, legs, signature }: { trip: Trip; legs: Leg[]
     return isApple && !installed()
       ? <p className="note">Pour être prévenu des baisses de prix, installe d’abord FlightTrip : touche Partager, puis « Sur l’écran d’accueil ».</p>
       : null;
+  }
+  // Avec les comptes, une nouvelle alerte demande l'essai ou un compte ; une alerte déjà active se coupe toujours
+  if (me?.enabled && !isMember(me) && !state.on) {
+    return (
+      <p className="note">
+        Pour être prévenu des baisses de prix, {me.user ? 'crée ton compte : ton essai est terminé.' : 'commence l’essai gratuit de 7 jours.'}{' '}
+        <Link href="/compte">{me.user ? 'Créer mon compte' : 'Commencer l’essai'}</Link>
+      </p>
+    );
   }
   const toggle = async () => {
     setBusy(true);

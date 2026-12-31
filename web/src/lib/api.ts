@@ -1,5 +1,12 @@
 import type { City, Leg, Quote } from './types';
 
+/** Refus du serveur. `code` dit pourquoi, quand le serveur le précise (paused, visitor_quota…). */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number, readonly code?: string) {
+    super(message);
+  }
+}
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
@@ -9,15 +16,19 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error(navigator.onLine ? 'Le serveur ne répond pas. Réessaie dans un instant.' : 'Tu es hors ligne. Reconnecte-toi pour continuer.');
   }
   if (!res.ok) {
-    // 409 et 429 : le serveur explique le refus en clair
-    const detail = res.status === 409 || res.status === 429 ? (await res.json().catch(() => null))?.detail : null;
-    throw new Error(detail ?? `Le serveur a refusé la demande (code ${res.status}).`);
+    // Le serveur explique ses refus en clair ; les erreurs de format (422) restent techniques
+    const body = await res.json().catch(() => null);
+    const detail = res.status < 500 && typeof body?.detail === 'string' ? body.detail : null;
+    throw new ApiError(detail ?? `Le serveur a refusé la demande (code ${res.status}).`, res.status, body?.code);
   }
   return res.json();
 }
-const post = (body: unknown): RequestInit => ({
-  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+// L'en-tête X-FlightTrip prouve que la demande vient de l'application, pas d'un autre site
+const send = (method: string, body?: unknown): RequestInit => ({
+  method, headers: { 'Content-Type': 'application/json', 'X-FlightTrip': '1' },
+  body: body === undefined ? undefined : JSON.stringify(body),
 });
+const post = (body: unknown) => send('POST', body);
 
 export const searchCities = (q: string, signal: AbortSignal) =>
   call<City[]>(`/api/cities?q=${encodeURIComponent(q)}`, { signal });
@@ -64,3 +75,36 @@ export async function photoCredits(files: string[]): Promise<Record<string, stri
   }
   return out;
 }
+
+/* Comptes : essai, connexion, appareils, synchronisation, liens de partage */
+
+export type User = {
+  id: string; kind: 'trial' | 'account'; email: string | null; active: boolean;
+  /** Essai : fin de l'essai et date d'effacement, en secondes. */
+  trial_ends_at?: number; deleted_at?: number;
+};
+export type Me = { enabled: boolean; user: User | null };
+export type Change = { kind: 'trip' | 'guide'; id: string; updated_at: number; data: object | null };
+export type SyncResult = {
+  rev: number; more: boolean; changes: Change[];
+  /** Tout est renvoyé : l'appareil avait manqué des suppressions déjà oubliées par le serveur. */
+  full?: boolean;
+  /** Éléments que le compte n'a pas pris. */
+  rejected?: { kind: 'trip' | 'guide'; id: string; code: string }[];
+  /** Heure retenue par le serveur quand celle de l'appareil était en avance. */
+  stored?: { kind: 'trip' | 'guide'; id: string; updated_at: number }[];
+};
+
+export const getMe = () => call<Me>('/api/me');
+export const startTrial = () => call<Me>('/api/trial', post({}));
+export const deleteMe = () => call<Me>('/api/me', send('DELETE'));
+export const logoutCall = () => call<{ url: string }>('/auth/logout', post({}));
+export const deviceCode = () => call<{ code: string; expires_at: number }>('/api/devices/code', post({}));
+export const joinDevice = (code: string) => call<Me>('/api/devices/join', post({ code }));
+export const syncCall = (since: number, changes: Change[]) => call<SyncResult>('/api/sync', post({ since, changes }));
+export const createShare = (data: string) => call<{ id: string; expires_at: number }>('/api/shares', post({ data }));
+export const updateShare = (id: string, data: string) =>
+  call<{ id: string; expires_at: number }>(`/api/shares/${encodeURIComponent(id)}`, send('PUT', { data }));
+export const deleteShare = (id: string) => call<{ ok: true }>(`/api/shares/${encodeURIComponent(id)}`, send('DELETE'));
+export const readShare = (id: string) =>
+  call<{ data: string; updated_at: number; expires_at: number }>(`/api/shares/${encodeURIComponent(id)}`);

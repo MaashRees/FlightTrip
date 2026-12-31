@@ -1,7 +1,9 @@
 """API FlightTrip. Sert aussi l'application web compilée : un seul conteneur."""
 
+import logging
 import os
 import threading
+import time
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from pathlib import Path
@@ -11,7 +13,8 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
-from . import demo_prices
+from . import account_routes, demo_prices
+from .accounts import AccountError
 from .alerts import AlertError, Alerts
 from .cities import Cities, fold
 from .geo import haversine_km, length, shortest_order
@@ -25,10 +28,15 @@ MAX_DAYS_AHEAD = 3 * 366  # un tour du monde dure rarement plus ; au-delà d'un 
 # Adresse publique du site, donnée aux services de notification. Sinon : celle de la demande.
 PUBLIC_URL = os.getenv("PUBLIC_URL", "").rstrip("/")
 
-# Limites par visiteur (adresse IP), réglables sans toucher au code
+MAX_BODY = 256_000                                       # octets par demande
+BIG_BODIES = {"/api/sync": 8_000_000, "/api/shares": 1_500_000}  # synchronisation et carnets partagés
+
+# Limites par visiteur (adresse IP) ou par compte, réglables sans toucher au code
 requests_limit = Limiter(int(os.getenv("API_PER_MINUTE") or 240), 60)
-kiwi_limit = Limiter(int(os.getenv("KIWI_PER_VISITOR_HOUR") or 40), 3600)
+kiwi_limit = Limiter(int(os.getenv("KIWI_PER_VISITOR_DAY") or 30), 24 * 3600)
+kiwi_member_limit = Limiter(int(os.getenv("KIWI_PER_MEMBER_DAY") or 200), 24 * 3600)
 alerts_limit = Limiter(int(os.getenv("ALERTS_PER_VISITOR_HOUR") or 20), 3600)
+log = logging.getLogger("uvicorn.error")
 
 CSP = "; ".join([
     "default-src 'self'",
@@ -44,12 +52,29 @@ PERMISSIONS = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 cities = Cities()
 prices = Prices(cities.get)
 alerts = Alerts(prices)
+accounts = account_routes.accounts
+alerts.is_active = accounts.is_active
+accounts.on_delete = alerts.forget_user
+accounts.on_merge = alerts.move_user
+accounts.on_trips_deleted = alerts.forget_trips
+
+
+def tidy_forever() -> None:
+    """Chaque heure : efface les essais terminés depuis 30 jours et ce qui a expiré."""
+    while True:
+        try:
+            if gone := accounts.cleanup():
+                log.info("Comptes : %s essais effacés", gone)
+        except Exception:
+            log.exception("Ménage des comptes")
+        time.sleep(3600)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     if not DEMO:
         threading.Thread(target=prices.watch_forever, args=(alerts.check,), daemon=True).start()
+    threading.Thread(target=tidy_forever, daemon=True).start()
     yield
 
 
@@ -62,8 +87,26 @@ app = FastAPI(
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 
-def too_many(message: str) -> HTTPException:
-    return HTTPException(429, message, headers={"Retry-After": "60"})
+def too_many(message: str, code: str = "too_many") -> AccountError:
+    return AccountError(message, 429, code)
+
+
+@app.exception_handler(AccountError)
+async def account_error(_: Request, e: AccountError):
+    return JSONResponse({"detail": str(e), "code": e.code}, e.status)
+
+
+def body_too_big(request: Request) -> JSONResponse | None:
+    """Refuse un envoi trop gros avant de le lire."""
+    if request.method not in ("POST", "PUT", "PATCH"):
+        return None
+    limit = next((n for p, n in BIG_BODIES.items() if request.url.path.startswith(p)), MAX_BODY)
+    length = request.headers.get("content-length")
+    if length is None:
+        return JSONResponse({"detail": "Taille de l'envoi inconnue."}, 411) if request.headers.get("transfer-encoding") else None
+    if not length.isdigit() or int(length) > limit:
+        return JSONResponse({"detail": "Envoi trop gros."}, 413)
+    return None
 
 
 @app.middleware("http")
@@ -72,6 +115,8 @@ async def headers(request: Request, call_next):
     if path.startswith("/api/") and path != "/api/health" and not requests_limit.take(client_ip(request)):
         response = JSONResponse({"detail": "Trop de demandes d'un coup. Réessaie dans une minute."}, 429,
                                 headers={"Retry-After": "60"})
+    elif refused := body_too_big(request):
+        response = refused
     else:
         response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -176,8 +221,14 @@ def quotes(body: QuoteIn, request: Request):
         return demo_prices.quote(legs, date.today())
     # Seuls les vols sans prix récent coûtent une recherche chez Kiwi : ce sont eux qu'on compte.
     stale = prices.stale([(a["id"], b["id"], d.isoformat()) for a, b, d in legs])
-    if not kiwi_limit.take(client_ip(request), stale):
-        raise too_many("Tu as demandé beaucoup de prix en peu de temps. Réessaie dans une heure.")
+    if user := account_routes.member(request):
+        if not kiwi_member_limit.take(f"user:{user['id']}", stale):
+            raise too_many("Tu as utilisé tes recherches de prix du jour. Les prix déjà trouvés restent visibles ; réessaie demain.")
+    elif not kiwi_limit.take(client_ip(request), stale):
+        if account_routes.enabled():
+            raise too_many("Tu as utilisé tes recherches de prix du jour. Avec l'essai gratuit de 7 jours, tu en as bien plus.",
+                           "visitor_quota")
+        raise too_many("Tu as utilisé tes recherches de prix du jour. Les prix déjà trouvés restent visibles ; réessaie demain.")
     return prices.quote(legs)
 
 
@@ -195,6 +246,16 @@ def alert_status(body: AlertRef):
 def alert_on(body: AlertIn, request: Request):
     if DEMO:
         raise HTTPException(409, "Pas d'alerte sur des prix fictifs.")
+    owner = None
+    if account_routes.enabled():  # avec les comptes, une nouvelle alerte demande l'essai ou un compte
+        user = account_routes.member(request)
+        exists, previous = alerts.owner(body.subscription.endpoint, body.trip_id)
+        if user:
+            owner = user["id"]
+        elif exists and not body.confirm:
+            owner = previous  # une alerte déjà active suit toujours son voyage (dates ou nom changés)
+        else:
+            raise AccountError("Les alertes demandent un compte : commence l'essai gratuit de 7 jours.", 403, "account_needed")
     if not alerts_limit.take(client_ip(request)):
         raise too_many("Trop d'alertes activées en peu de temps. Réessaie dans une heure.")
     keys = [(city(l.from_id)["id"], city(l.to_id)["id"], l.date.isoformat()) for l in body.legs]
@@ -203,7 +264,7 @@ def alert_on(body: AlertIn, request: Request):
     # Les services de notification exigent une adresse de contact : celle du site.
     origin = PUBLIC_URL or f"https://{request.url.hostname}"
     try:
-        return alerts.turn_on(body.subscription.model_dump(), body.trip_id, body.name, keys, origin, body.confirm)
+        return alerts.turn_on(body.subscription.model_dump(), body.trip_id, body.name, keys, origin, body.confirm, owner)
     except AlertError as e:
         raise HTTPException(409, str(e)) from e
 
@@ -214,7 +275,10 @@ def alert_off(body: AlertRef):
     return {"on": False}
 
 
-@app.api_route("/api/{rest:path}", methods=["GET", "POST"], include_in_schema=False)
+app.include_router(account_routes.router)
+
+
+@app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "DELETE"], include_in_schema=False)
 def unknown_api(rest: str):
     raise HTTPException(404, "Adresse inconnue")
 

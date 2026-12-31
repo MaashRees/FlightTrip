@@ -35,10 +35,10 @@ function Details({ trip }: { trip: Trip }) {
   useEffect(() => {
     let live = true;
     setError('');
-    fetchQuote(legs).then((quote) => live && patchTrip(trip.id, { quote })).catch((e) => live && setError(e.message));
+    fetchQuote(legs).then((quote) => live && patchTrip(trip.id, { quote }, false)).catch((e) => live && setError(e.message));
     const files = trip.stops.flatMap((s) => (s.city.photo ? [s.city.photo.file] : []));
     if (files.some((f) => !trip.credits?.[f])) {
-      photoCredits(files).then((credits) => patchTrip(trip.id, { credits: { ...trip.credits, ...credits } }));
+      photoCredits(files).then((credits) => patchTrip(trip.id, { credits: { ...trip.credits, ...credits } }, false));
     }
     return () => { live = false; };
   }, [trip.id, signature]);
@@ -89,7 +89,7 @@ function Details({ trip }: { trip: Trip }) {
             {!quote.demo && <p className="note">Prix les plus bas trouvés sur Kiwi.com pour un adulte.{quote.legs.some((l) => l.offer && !l.offer.cabin_bag) && ' Certains ne comprennent qu’un petit sac, sans bagage cabine.'} Vérifie toujours le prix avant de réserver.</p>}
           </>
         ) : !error && <p className="note">Recherche des vols, quelques secondes…</p>}
-        {error && <p className="note" role="status">{error}{quote && ' Les derniers prix connus sont affichés.'}</p>}
+        {error && <p className="note" role="status">{error}{quote && ' Les derniers prix connus sont affichés.'}{/essai gratuit/.test(error) && <> <Link href="/compte">Commencer l’essai</Link></>}</p>}
       </section>
 
       <section aria-labelledby="etapes">

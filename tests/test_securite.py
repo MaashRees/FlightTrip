@@ -78,6 +78,11 @@ def test_adresse_du_visiteur_ajoutee_par_le_proxy():
     # Le début de l'en-tête est écrit par le navigateur : seule la fin, ajoutée par Traefik, compte.
     assert client_ip(FakeRequest({"x-forwarded-for": "1.2.3.4, 203.0.113.9"})) == "203.0.113.9"
     assert client_ip(FakeRequest({})) == "10.0.0.2"
+    # En IPv6, tout le bloc /64 compte pour un seul visiteur
+    one = client_ip(FakeRequest({"x-forwarded-for": "2001:db8:1:2::1"}))
+    assert one == client_ip(FakeRequest({"x-forwarded-for": "2001:db8:1:2:ffff:abcd:1:2"})) == "2001:db8:1:2::/64"
+    assert one != client_ip(FakeRequest({"x-forwarded-for": "2001:db8:1:3::1"}))
+    assert client_ip(FakeRequest({"x-forwarded-for": "::ffff:203.0.113.9"})) == "203.0.113.9"
 
 
 def test_trop_de_demandes_d_un_coup(monkeypatch):
@@ -96,7 +101,7 @@ def test_seuls_les_vols_sans_prix_recent_sont_comptes(real_prices):
     assert client.post("/api/quotes", json=legs((PARIS, TOKYO), (TOKYO, LIMA))).status_code == 200  # déjà connus
     calls = len(real_prices)
     r = client.post("/api/quotes", json=legs((LIMA, ROME), (ROME, PARIS)))  # 2 vols de plus : 4 > 3
-    assert r.status_code == 429 and "heure" in r.json()["detail"] and len(real_prices) == calls
+    assert r.status_code == 429 and "jour" in r.json()["detail"] and len(real_prices) == calls
 
 
 def test_date_trop_lointaine_refusee(real_prices):

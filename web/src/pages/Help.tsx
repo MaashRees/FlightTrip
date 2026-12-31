@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'wouter';
 import { Icon } from '../components/Icon';
+import { useAccount } from '../lib/account';
 import { useShowOnGlobe } from '../lib/scene';
 
 /** Mode d'emploi et questions fréquentes. Tout est lisible sans réseau. */
@@ -35,17 +36,41 @@ const GUIDE: [string, ReactNode][] = [
   </>],
 ];
 
+/** Seulement si les comptes sont activés sur le serveur. */
+const ACCOUNT_GUIDE: [string, ReactNode][] = [
+  ['Essai gratuit et compte', <>
+    <p>Sur la page Compte, « Commencer l’essai gratuit » ouvre un essai de 7 jours, d’un clic, sans e-mail. Il ajoute la synchronisation entre appareils, le partage par lien, les alertes de prix et plus de recherches de prix chaque jour.</p>
+    <p>Pour tout garder après 7 jours, touche « Créer mon compte » : connexion avec Google ou ton e-mail. Ce que tu as fait pendant l’essai passe dans le compte.</p>
+  </>],
+  ['Retrouver ses voyages sur un autre appareil', <>
+    <p>Avec un compte : connecte-toi sur l’autre appareil, depuis la page Compte.</p>
+    <p>Pendant l’essai : sur la page Compte, touche « Créer le lien » dans « Ajouter un appareil », puis ouvre ce lien sur l’autre appareil. Il marche une fois, pendant 10 minutes.</p>
+  </>],
+  ['Partager un carnet par lien', <>
+    <p>Sur la page du carnet, touche « Partager », puis « Créer un lien ». Le destinataire n’a pas besoin de compte : il voit le carnet et peut l’ajouter à ses carnets.</p>
+    <p>Le carnet est chiffré sur ton appareil et la clé est dans le lien : le serveur ne peut pas le lire. Après des changements, touche « Mettre à jour » pour que le lien les montre. « Retirer le lien » le coupe pour tout le monde.</p>
+  </>],
+];
+
+const ACCOUNT_FAQ: [string, ReactNode][] = [
+  ['Faut-il un compte ?', <p>Non. Tout marche sans compte, sur cet appareil. L’essai gratuit puis le compte ajoutent la synchronisation, le partage par lien, les alertes et plus de recherches de prix.</p>],
+  ['Que se passe-t-il à la fin de l’essai ?', <p>Rien n’est perdu sur ton appareil. La synchronisation, les liens et les alertes se mettent en pause. Crée ton compte pour tout reprendre. Sans compte, les copies gardées par le serveur sont effacées 30 jours après la fin de l’essai.</p>],
+  ['Qu’est-ce que le serveur garde de mon compte ?', <p>Une copie de tes voyages et de tes carnets, pour la synchronisation, et ton e-mail si tu crées un compte. Les carnets partagés par lien sont chiffrés : le serveur ne peut pas les lire.</p>],
+  ['Que fait « Me déconnecter » ?', <p>Tes voyages et tes carnets sont retirés de cet appareil, pour que la personne suivante ne les voie pas. Ils restent dans ton compte et reviennent quand tu te reconnectes. Si des modifications n’ont pas encore pu être envoyées, FlightTrip te prévient avant.</p>],
+  ['Comment supprimer mon compte ?', <p>Page Compte, « Supprimer mon compte » (ou « Arrêter l’essai ») : le serveur efface tout ce qu’il garde. Tes voyages restent sur ton appareil.</p>],
+];
+
 const FAQ: [string, ReactNode][] = [
   ['Faut-il un compte ?', <p>Non. Tout marche sans compte : tes voyages et tes carnets sont enregistrés dans ce navigateur, sur cet appareil.</p>],
   ['Où sont mes données ?', <>
-    <p>Sur ton appareil, dans le navigateur. Le serveur ne garde que les vols consultés (ville, ville, date), sans savoir qui les a demandés.</p>
+    <p>Sur ton appareil, dans le navigateur. Sans compte, le serveur ne garde que les vols consultés (ville, ville, date), sans savoir qui les a demandés.</p>
     <p>Si tu actives une alerte, le serveur garde en plus le nom du voyage, ses vols et l’adresse de notification de ton appareil. Tout est effacé quand tu coupes l’alerte ou que le départ est passé.</p>
   </>],
   ['Comment retrouver mes carnets sur un autre appareil ?', <p>Partage le carnet vers toi-même (e-mail, messagerie), puis ouvre le fichier sur l’autre appareil avec « Ouvrir un carnet ».</p>],
   ['J’ai vidé les données de mon navigateur : mes voyages sont-ils perdus ?', <p>Oui, s’ils n’étaient que sur cet appareil. Pour garder une copie d’un carnet, partage-le de temps en temps vers toi-même.</p>],
   ['Pourquoi le prix n’est pas le même sur Kiwi.com ?', <p>Les prix bougent souvent, et FlightTrip réutilise un prix pendant 6 heures. Le prix qui compte est celui affiché par Kiwi.com au moment de réserver.</p>],
   ['Pourquoi « Aucun vol trouvé » ?', <p>Kiwi.com n’a pas de vol ce jour-là, ni à 3 jours près. Essaie une autre date, ou une grande ville voisine.</p>],
-  ['Pourquoi « Trop de demandes » ?', <p>Pour que les prix restent disponibles pour tout le monde, chaque visiteur peut chercher un nombre limité de nouveaux vols par heure. Les prix déjà trouvés restent visibles. Réessaie un peu plus tard.</p>],
+  ['Pourquoi « Trop de demandes » ?', <p>Pour que les prix restent disponibles pour tout le monde, chacun peut chercher un nombre limité de nouveaux vols par jour. Les prix déjà trouvés restent visibles. Réessaie demain.</p>],
   ['Comment couper une alerte ?', <p>Sur la page du voyage, touche « Couper l’alerte ». Supprimer le voyage coupe aussi son alerte.</p>],
   ['Je ne reçois pas les notifications', <p>Vérifie que les notifications sont autorisées pour FlightTrip dans les réglages de ton appareil. Sur iPhone, l’application doit être installée sur l’écran d’accueil.</p>],
   ['D’où viennent les photos et les lieux ?', <p>Les photos viennent de Wikimedia Commons : l’auteur et la licence sont affichés sous chaque image. Les lieux viennent de Wikipédia, les villes de GeoNames.</p>],
@@ -65,13 +90,16 @@ const Section = ({ id, title, items }: { id: string; title: string; items: [stri
 
 export function Help() {
   useShowOnGlobe([], false);
+  const accounts = !!useAccount()?.enabled;
+  const guide = accounts ? [...GUIDE, ...ACCOUNT_GUIDE] : GUIDE;
+  const faq = accounts ? [...ACCOUNT_FAQ, ...FAQ.filter(([q]) => q !== 'Faut-il un compte ?')] : FAQ;
   return (
     <main className="panel">
       <Link href="/" className="back"><Icon name="back" />Mes voyages</Link>
       <h1>Aide</h1>
       <p className="lead">Comment utiliser FlightTrip, et les réponses aux questions les plus fréquentes.</p>
-      <Section id="mode-emploi" title="Mode d’emploi" items={GUIDE} />
-      <Section id="questions" title="Questions fréquentes" items={FAQ} />
+      <Section id="mode-emploi" title="Mode d’emploi" items={guide} />
+      <Section id="questions" title="Questions fréquentes" items={faq} />
     </main>
   );
 }

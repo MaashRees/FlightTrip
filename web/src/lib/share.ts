@@ -1,0 +1,76 @@
+import { ApiError, createShare, deleteShare, readShare, updateShare } from './api';
+import { parseGuide } from './guide';
+import type { Guide } from './types';
+
+/* Partage d'un carnet par lien, chiffré dans le navigateur (AES-GCM, clé de 256 bits).
+   Le serveur ne reçoit que le carnet chiffré. La clé est dans le lien, après le # :
+   les navigateurs n'envoient jamais cette partie au serveur. */
+
+type Link = { id: string; key: string; updatedAt: number; expiresAt: number };
+const LINKS = 'flighttrip.links.v1'; // clés des liens créés sur cet appareil, jamais synchronisées
+
+const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64 = (text: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+// btoa n'accepte pas d'énormes listes d'arguments : découpage par paquets
+const b64big = (bytes: Uint8Array) => {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+
+const readLinks = (): Record<string, Link> => {
+  try { return JSON.parse(localStorage.getItem(LINKS) ?? '{}') ?? {}; } catch { return {}; }
+};
+const writeLinks = (all: Record<string, Link>) => localStorage.setItem(LINKS, JSON.stringify(all));
+
+export const linkOf = (guideId: string): Link | null => readLinks()[guideId] ?? null;
+export const urlOf = (link: Link) => `${location.origin}/partage/${link.id}#${link.key}`;
+
+async function encrypt(guide: Guide, key: Uint8Array<ArrayBuffer>): Promise<string> {
+  const { updatedAt, ...shared } = guide;
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cryptoKey = await crypto.subtle.importKey('raw', key, 'AES-GCM', false, ['encrypt']);
+  const body = new TextEncoder().encode(JSON.stringify(shared));
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, cryptoKey, body));
+  return `v1.${b64(iv)}.${b64big(sealed)}`;
+}
+
+/** Crée le lien du carnet, ou met à jour son contenu s'il existe déjà. */
+export async function publish(guide: Guide): Promise<Link> {
+  const links = readLinks();
+  const known = links[guide.id];
+  const key = known ? unb64(known.key) : crypto.getRandomValues(new Uint8Array(32));
+  const data = await encrypt(guide, key);
+  let saved;
+  try {
+    saved = known ? await updateShare(known.id, data) : await createShare(data);
+  } catch (e) {
+    if (!known || !(e instanceof ApiError && e.status === 404)) throw e;
+    saved = await createShare(data); // lien expiré ou retiré ailleurs : on en refait un
+  }
+  const link = { id: saved.id, key: b64(key), updatedAt: Date.now(), expiresAt: saved.expires_at * 1000 };
+  writeLinks({ ...readLinks(), [guide.id]: link });
+  return link;
+}
+
+export async function unpublish(guideId: string) {
+  const link = linkOf(guideId);
+  if (link) await deleteShare(link.id);
+  const links = readLinks();
+  delete links[guideId];
+  writeLinks(links);
+}
+
+/** Ouvre un carnet reçu par lien. Il passe par le même tri qu'un fichier reçu. */
+export async function openShared(id: string, key: string): Promise<Guide> {
+  const { data } = await readShare(id);
+  const [version, iv, sealed] = data.split('.');
+  if (version !== 'v1' || !iv || !sealed) throw new Error('Ce lien n’est pas un carnet FlightTrip.');
+  try {
+    const cryptoKey = await crypto.subtle.importKey('raw', unb64(key), 'AES-GCM', false, ['decrypt']);
+    const body = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(iv) }, cryptoKey, unb64(sealed));
+    return parseGuide(JSON.parse(new TextDecoder().decode(body)));
+  } catch {
+    throw new Error('Ce lien est incomplet : demande à son auteur de te le renvoyer en entier.');
+  }
+}

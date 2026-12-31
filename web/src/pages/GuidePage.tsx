@@ -6,6 +6,8 @@ import { photoCredits } from '../lib/api';
 import { dayMonth, fullDate, plural, price } from '../lib/format';
 import { datesOf, daysOf, emptyStep, newId, onMap, placesOf, shareGuide } from '../lib/guide';
 import { setScene, useScene, useShowOnMap } from '../lib/scene';
+import { isMember, useAccount } from '../lib/account';
+import { linkOf, publish, unpublish, urlOf } from '../lib/share';
 import { deleteGuide, patchGuide, useGuides } from '../lib/store';
 import type { Guide, Pin } from '../lib/types';
 
@@ -25,7 +27,9 @@ function Overview({ guide }: { guide: Guide }) {
   const [tab, setTab] = useState<Tab>(lastTab?.id === guide.id ? lastTab.tab : 'etapes');
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [lost, setLost] = useState(false);
+  const me = useAccount();
   const change = (fn: (g: Guide) => Partial<Guide>) => setLost(!patchGuide(guide.id, (g) => ({ ...g, ...fn(g) })));
   const all = placesOf(guide), dates = datesOf(guide), days = daysOf(guide);
   const seen = all.filter((p) => p.done).length;
@@ -42,7 +46,7 @@ function Overview({ guide }: { guide: Guide }) {
   useEffect(() => {
     if (!missing.length) return;
     photoCredits(missing.slice(0, 50)).then((credits) => {
-      if (Object.keys(credits).length) patchGuide(guide.id, (g) => ({ ...g, credits: { ...g.credits, ...credits } }));
+      if (Object.keys(credits).length) patchGuide(guide.id, (g) => ({ ...g, credits: { ...g.credits, ...credits } }), false);
     });
   }, [guide.id, missing.length]);
 
@@ -115,9 +119,11 @@ function Overview({ guide }: { guide: Guide }) {
       {tab === 'budget' && <Budget guide={guide} change={change} days={days} />}
 
       <Offline guide={guide} />
+      {sharing && <SharePanel guide={guide} member={isMember(me)} paused={!!me?.user && !isMember(me)} />}
       <div className="actions">
         <button className="secondary" onClick={() => setEditing(!editing)}><Icon name={editing ? 'check' : 'edit'} />{editing ? 'Terminer' : 'Modifier'}</button>
-        <button className="secondary" onClick={() => shareGuide(guide)}><Icon name="share" />Partager</button>
+        <button className="secondary" aria-expanded={me?.enabled ? sharing : undefined}
+          onClick={() => (me?.enabled ? setSharing(!sharing) : shareGuide(guide))}><Icon name="share" />Partager</button>
         {confirming
           ? <><button className="danger" onClick={() => { deleteGuide(guide.id); go('/'); }}>Supprimer définitivement</button><button className="secondary" onClick={() => setConfirming(false)}>Garder</button></>
           : <button className="secondary" onClick={() => setConfirming(true)}><Icon name="trash" />Supprimer</button>}
@@ -230,5 +236,60 @@ function Offline({ guide }: { guide: Guide }) {
       {!!missing && <p className="warning" role="alert">{missing === urls.length ? 'Aucune photo n’a pu être enregistrée.' : 'Une partie des photos n’a pas pu être enregistrée.'} Vérifie ta connexion, puis réessaie dans une minute.</p>}
       <p className="note">Le texte du carnet marche toujours sans réseau. Pour la carte, survole le parcours une fois avant de partir : les zones vues restent sur l’appareil.</p>
     </div>
+  );
+}
+
+/** Partage par lien (essai ou compte) ou par fichier (toujours). */
+function SharePanel({ guide, member, paused }: { guide: Guide; member: boolean; paused: boolean }) {
+  const [link, setLink] = useState(() => linkOf(guide.id));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
+  const outdated = !!link && (guide.updatedAt ?? 0) > link.updatedAt;
+  const run = (fn: () => Promise<void>) => async () => {
+    setBusy(true);
+    setError('');
+    try { await fn(); } catch (e) { setError((e as Error).message); }
+    setBusy(false);
+  };
+  const send = async () => {
+    if (!link) return;
+    const url = urlOf(link);
+    if (navigator.share) {
+      try { return await navigator.share({ title: guide.name, url }); } catch { /* annulé */ }
+    }
+    await navigator.clipboard?.writeText(url);
+    setCopied(true);
+  };
+  return (
+    <section className="share-box" aria-labelledby="partage">
+      <h2 id="partage">Partager ce carnet</h2>
+      {error && <p className="warning" role="alert">{error}</p>}
+      {member ? (link ? (
+        <>
+          <input className="link-field" readOnly value={urlOf(link)} aria-label="Lien du carnet" onFocus={(e) => e.target.select()} />
+          <div className="actions">
+            <button className="secondary" onClick={send}><Icon name="share" />{copied ? 'Lien copié' : 'Envoyer ou copier'}</button>
+            <button className="secondary" disabled={busy} onClick={run(async () => setLink(await publish(guide)))}><Icon name="sync" />Mettre à jour</button>
+            <button className="secondary" disabled={busy} onClick={run(async () => { await unpublish(guide.id); setLink(null); })}><Icon name="trash" />Retirer le lien</button>
+          </div>
+          <p className="note">
+            {outdated ? 'Tu as modifié le carnet depuis : touche « Mettre à jour » pour que le lien montre ces changements. ' : ''}
+            Toute personne qui a le lien peut lire le carnet (dates, notes, budget) et en garder une copie. Le lien expire le {fullDate(new Date(link.expiresAt).toISOString().slice(0, 10))}, 90 jours après sa dernière mise à jour.
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="note">Un lien à envoyer par message. Le carnet est chiffré sur ton appareil : la clé est dans le lien, le serveur ne peut pas le lire.</p>
+          <button className="button" disabled={busy} onClick={run(async () => setLink(await publish(guide)))}><Icon name="share" />{busy ? 'Un instant…' : 'Créer un lien'}</button>
+        </>
+      )) : (
+        <p className="note">
+          {paused ? 'Ton essai est terminé : crée ton compte pour partager par lien.' : 'Le partage par lien demande l’essai gratuit de 7 jours ou un compte.'}{' '}
+          <Link href="/compte">{paused ? 'Créer mon compte' : 'Commencer l’essai'}</Link>
+        </p>
+      )}
+      <button className="secondary" onClick={() => shareGuide(guide)}><Icon name="save" />Partager par fichier</button>
+    </section>
   );
 }
