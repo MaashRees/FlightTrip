@@ -153,7 +153,20 @@ def test_horaires_escales_et_autres_vols(fake):
     assert offer["price"] == 500 and [s["to"] for s in offer["segments"]] == ["IST", "NRT"]
     assert offer["arrival"].startswith(str(DAY + timedelta(days=1)))
     assert [o["price"] for o in offer["options"]] == [900, 700]  # par heure de départ : 10 h, 22 h
-    assert all("options" not in o for o in offer["options"])
+    assert all("options" not in o for o in offer["options"]) and offer["others"] == []
+
+
+def test_vols_restants_gardes_pour_le_choix(fake, monkeypatch):
+    monkeypatch.setattr(prices_module, "MAX_OPTIONS", 1)
+    found = []
+    for hour, price in ((10, 400), (7, 450), (15, 480), (19, 500)):
+        f = flight("CDG", "HND", price)
+        f["outbound"].update(departureTime=f"{DAY}T{hour:02}:00:00", arrivalTime=f"{DAY}T{hour + 2:02}:00:00")
+        found.append(f)
+    fake[0]["Paris", "Tokyo"] = found
+    offer = Prices(cities.get).quote([(PARIS, TOKYO, DAY)])["legs"][0]["offer"]
+    assert offer["price"] == 400 and [o["price"] for o in offer["options"]] == [450]
+    assert [o["departure"][11:13] for o in offer["others"]] == ["15", "19"]
 
 
 def test_base_d_avant_les_filtres_reprise(fake, tmp_path):

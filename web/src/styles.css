@@ -296,3 +296,7 @@ select { appearance: none; font-family: inherit; padding-right: 40px; background
 .option-tags:empty { display: none; }
 .option-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .tag { padding: 1px 8px; border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 0.75rem; }
+.options li .choose { margin-top: 8px; min-height: 44px; padding: 8px 14px; background: var(--surface); border: 1px solid var(--rule); color: var(--ink); }
+.more-options { margin-top: 8px; }
+.more-options > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--ink); text-decoration: underline; }
+.tag.chosen { display: inline-block; margin-bottom: 4px; background: var(--route); color: var(--on-route); font-weight: 700; }

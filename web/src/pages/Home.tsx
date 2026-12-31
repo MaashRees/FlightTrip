@@ -8,7 +8,7 @@ import { fullDate, plural, price } from '../lib/format';
 import { useShowOnGlobe } from '../lib/scene';
 import { coverOf, daysOf, placesOf } from '../lib/guide';
 import { useGuides, useTrips } from '../lib/store';
-import { nightsOf, quoteMatches } from '../lib/trip';
+import { chosenTotal, nightsOf, quoteMatches } from '../lib/trip';
 import type { City } from '../lib/types';
 import { startDraft } from './Planner';
 
@@ -53,7 +53,7 @@ export function Home() {
                     <h2>{t.name}</h2>
                     <p>{t.stops.map((s) => s.city.name.replace(/ \(.*/, '')).join(' · ')}</p>
                     <p className="muted">{fullDate(t.start)}, {plural(nightsOf(t), 'nuit')}</p>
-                    {t.quote && t.quote.total !== null && quoteMatches(t) && <p><b>{price(t.quote.total)}</b>{t.quote.demo && <small> prix fictif</small>}</p>}
+                    {t.quote && chosenTotal(t) !== null && quoteMatches(t) && <p><b>{price(chosenTotal(t)!)}</b>{t.quote.demo && <small> prix fictif</small>}</p>}
                   </Link>
                 </li>
               );

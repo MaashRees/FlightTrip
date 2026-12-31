@@ -26,6 +26,7 @@ FLEX = timedelta(days=3)         # élargissement si aucun vol le jour voulu
 ON_SALE = timedelta(days=366)    # plus loin, les compagnies ne vendent pas encore : rien à chercher
 
 MAX_OPTIONS = 4                  # autres vols proposés pour chaque trajet
+MAX_OTHERS = 12                  # vols restants, gardés pour qu'on puisse en choisir un
 HOURS = {"morning": (5, 12), "afternoon": (12, 18), "evening": (18, 23)}  # heure de départ, locale
 
 # Un vol est repéré par (ville de départ, ville d'arrivée, jour, filtres). `filters` vaut ''
@@ -137,9 +138,9 @@ def summarize(flight: dict) -> dict:
     }
 
 
-def alternatives(flights: list[dict]) -> list[dict]:
-    """Autres vols à proposer, en plus du moins cher : direct, plus rapide, plus tôt, plus tard,
-    puis les moins chers suivants. Triés par heure de départ."""
+def alternatives(flights: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Autres vols, en plus du moins cher : ceux à proposer (direct, plus rapide, plus tôt, plus
+    tard, puis les moins chers suivants) et tous les autres. Triés par heure de départ."""
     first, rest = flights[0], flights[1:]
     departure = lambda f: f["outbound"]["departureTime"]
     candidates = [
@@ -157,7 +158,13 @@ def alternatives(flights: list[dict]) -> list[dict]:
         picked.append(f)
         if len(picked) == MAX_OPTIONS:
             break
-    return sorted((summarize(f) for f in picked), key=lambda o: o["departure"] or "")
+    others = []
+    for f in rest:
+        if (departure(f), f["outbound"]["arrivalTime"]) not in seen and len(others) < MAX_OTHERS:
+            seen.add((departure(f), f["outbound"]["arrivalTime"]))
+            others.append(f)
+    by_time = lambda found: sorted((summarize(f) for f in found), key=lambda o: o["departure"] or "")
+    return by_time(picked), by_time(others)
 
 
 def on_sale(key: tuple) -> bool:
@@ -222,7 +229,10 @@ class Prices:
                 wider = (max(date.today(), day - FLEX), day + FLEX)
                 flights = kiwi.search(place(a), place(b), day, day, wider, lambda: self._spend(for_visitor),
                                       kiwi_args(key[3]))
-                offer = {**summarize(flights[0]), "options": alternatives(flights)} if flights else None
+                offer = None
+                if flights:
+                    options, others = alternatives(flights)
+                    offer = {**summarize(flights[0]), "options": options, "others": others}
                 self._rows(
                     "INSERT OR REPLACE INTO offers (from_id, to_id, flight_day, filters, seen_day, seen_at, offer) "
                     "VALUES (?,?,?,?,?,?,?)",

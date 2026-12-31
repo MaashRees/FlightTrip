@@ -12,7 +12,7 @@ import { distanceKm } from '../lib/geo';
 import { setScene, useScene, useShowOnGlobe } from '../lib/scene';
 import { fromTrip } from '../lib/guide';
 import { deleteTrip, patchTrip, saveGuide, useTrips } from '../lib/store';
-import { addDays, filtersKey, filtersOf, hasFilters, legsOf, nightsOf, quoteMatches, today } from '../lib/trip';
+import { addDays, filtersKey, filtersOf, hasFilters, legKey, legsOf, nightsOf, pickFlight, quoteMatches, today } from '../lib/trip';
 import { dropAlert } from '../lib/push';
 import type { Trip } from '../lib/types';
 
@@ -50,7 +50,14 @@ function Details({ trip }: { trip: Trip }) {
   const low = history.length > 1 ? history.reduce((a, b) => (b.total < a.total ? b : a)) : undefined;
   const totalKm = legs.reduce((n, l) => n + distanceKm(l.from.city, l.to.city), 0);
   const missing = quote?.legs.filter((l) => !l.offer) ?? [];
-  const known = quote?.legs.reduce((n, l) => n + (l.offer?.price ?? 0), 0) ?? 0;
+  const picked = quote?.legs.map((l) => pickFlight(l, trip.choices?.[legKey(l)])) ?? [];
+  const known = picked.reduce((n, p) => n + (p.offer?.price ?? 0), 0);
+  const anyChosen = picked.some((p) => p.chosen);
+  const choose = (l: { from: number; to: number; date: string }, id: string | null) => {
+    const choices = { ...trip.choices };
+    if (id) choices[legKey(l)] = id; else delete choices[legKey(l)];
+    patchTrip(trip.id, { choices });
+  };
   const end = addDays(trip.start, nightsOf(trip));
   const seen = history.at(-1)?.date;
 
@@ -76,6 +83,7 @@ function Details({ trip }: { trip: Trip }) {
             {missing.length < legs.length && (
               <p className="total">{price(known)}<small>{filters.adults > 1 ? `pour ${filters.adults} voyageurs` : 'par personne'}, {missing.length ? `${legs.length - missing.length} vols sur ${legs.length}` : plural(legs.length, 'vol')}</small></p>
             )}
+            {anyChosen && <p className="note">Total avec les vols que tu as choisis. La courbe et l’alerte suivent les vols les moins chers{quote.total !== null && known !== quote.total ? ` (${price(quote.total)} aujourd’hui)` : ''}.</p>}
             {missing.length > 0 && <p className="warning">{missing.some((l) => l.problem === 'error')
               ? 'Kiwi.com n’a pas répondu pour tous les vols. Rouvre ce voyage dans quelques minutes.'
               : missing.every((l) => l.problem === 'later')
@@ -107,7 +115,7 @@ function Details({ trip }: { trip: Trip }) {
             const back = trip.roundTrip && i === legs.length - 1;
             return (
               <li key={i}>
-                <FlightLeg date={l.date} q={quote?.legs[i]} />
+                <FlightLeg date={l.date} q={quote?.legs[i]} choice={quote?.legs[i] && trip.choices?.[legKey(quote.legs[i])]} onChoose={(id) => quote?.legs[i] && choose(quote.legs[i], id)} />
                 {back ? <p className="return">Retour à <strong>{l.to.city.name}</strong></p> : (
                   <article className="city">
                     {l.to.city.photo && <Picture photo={l.to.city.photo} alt={`Vue de ${l.to.city.name}`} large />}
