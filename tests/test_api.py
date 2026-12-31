@@ -76,6 +76,19 @@ def test_prix_signales_fictifs_et_coherents():
     assert client.post("/api/quotes", json=body).json() == r
 
 
+
+def test_filtres_de_vol():
+    a, b = find("paris")["id"], find("tokyo")["id"]
+    legs = [{"from_id": a, "to_id": b, "date": "2027-03-01"}]
+    alone = client.post("/api/quotes", json={"legs": legs}).json()
+    two = client.post("/api/quotes", json={"legs": legs, "filters": {"adults": 2, "max_stops": 0}}).json()
+    assert two["total"] == 2 * alone["total"]  # prix du groupe
+    offer = two["legs"][0]["offer"]
+    assert offer["departure"] < offer["arrival"] and len(offer["options"]) == 3
+    for wrong in ({"adults": 0}, {"adults": 10}, {"cabin": "X"}, {"hours": "nuit"}, {"max_stops": 3}):
+        assert client.post("/api/quotes", json={"legs": legs, "filters": wrong}).status_code == 422
+
+
 def test_ville_et_adresse_inconnues():
     assert client.post("/api/routes/optimize", json={"city_ids": [1, 2]}).status_code == 404
     assert client.get("/api/nimporte").status_code == 404

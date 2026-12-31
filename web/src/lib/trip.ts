@@ -1,4 +1,13 @@
-import type { Leg, Trip } from './types';
+import type { Filters, Leg, Trip } from './types';
+
+export const DEFAULT_FILTERS: Filters = {
+  adults: 1, cabin: 'M', maxStops: null, hours: 'any', maxHours: null, cabinBag: false, checkedBag: false,
+};
+export const filtersOf = (trip: Pick<Trip, 'filters'>): Filters => ({ ...DEFAULT_FILTERS, ...trip.filters });
+/** Texte stable des filtres, pour savoir si un prix enregistré leur correspond. */
+export const filtersKey = (f: Filters) =>
+  JSON.stringify([f.adults, f.cabin, f.maxStops, f.hours, f.maxHours, f.cabinBag, f.checkedBag]);
+export const hasFilters = (f: Filters) => filtersKey(f) !== filtersKey(DEFAULT_FILTERS);
 
 export function addDays(iso: string, days: number): string {
   const d = new Date(`${iso}T12:00:00Z`);
@@ -34,5 +43,6 @@ export function quoteMatches(trip: Trip): boolean {
   const legs = legsOf(trip);
   const q = trip.quote;
   return !!q && q.legs.length === legs.length &&
+    (q.asked ?? filtersKey(DEFAULT_FILTERS)) === filtersKey(filtersOf(trip)) &&
     q.legs.every((l, i) => l.from === legs[i].from.city.id && l.to === legs[i].to.city.id && l.date === legs[i].date);
 }

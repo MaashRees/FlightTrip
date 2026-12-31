@@ -14,6 +14,7 @@ cities = Cities()
 DAY = date.today() + timedelta(days=60)
 city = lambda q: cities.get(cities.search(fold(q), 1)[0]["id"])
 PARIS, TOKYO, LIMA = city("paris"), city("tokyo"), city("lima")
+ASKED = []  # filtres reçus par le faux Kiwi, appel par appel
 
 
 def flight(a, b, price, day=DAY):
@@ -32,9 +33,11 @@ def fake(monkeypatch, tmp_path):
     """`answers` associe (départ, arrivée) tels qu'envoyés à Kiwi à une liste de vols."""
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     answers, calls = {}, []
+    ASKED.clear()
 
-    def call(a, b, first, last):
+    def call(a, b, first, last, extra=None):
         calls.append((a, b, first, last))
+        ASKED.append(extra or {})
         found = answers.get((a, b), [])
         if isinstance(found, Exception):
             raise found
@@ -112,3 +115,59 @@ def test_historique_garde_apres_redemarrage(fake):
     fake[0]["Paris", "Tokyo"] = [flight("CDG", "HND", 600)]
     Prices(cities.get).quote([(PARIS, TOKYO, DAY)])
     assert Prices(cities.get).quote([(PARIS, TOKYO, DAY)])["total"] == 600 and len(fake[1]) == 1
+
+
+def test_filtres_envoyes_a_kiwi_et_prix_a_part(fake):
+    answers, calls = fake
+    answers["Paris", "Tokyo"] = [flight("CDG", "HND", 600)]
+    p = Prices(cities.get)
+    filters = prices_module.signature(adults=2, max_stops=0, hours="morning", cabin_bag=True)
+    assert filters == "a2.s0.hmorning.b"
+    assert prices_module.kiwi_args(filters) == {
+        "adults": 2, "max_sector_stopovers": 0, "dtime_from": 5, "dtime_to": 12, "adults_hand_bags": [1, 1]}
+    assert p.quote([(PARIS, TOKYO, DAY)], filters)["filters"] == filters
+    assert ASKED[-1]["adults"] == 2
+    answers["Paris", "Tokyo"] = [flight("CDG", "HND", 450)]
+    q = p.quote([(PARIS, TOKYO, DAY)])  # sans filtre : une autre recherche, un autre prix
+    assert q["total"] == 450 and ASKED[-1] == {} and len(calls) == 2
+    assert p.quote([(PARIS, TOKYO, DAY)], filters)["total"] == 600 and len(calls) == 2
+
+
+def test_horaires_escales_et_autres_vols(fake):
+    answers, _ = fake
+    direct = flight("CDG", "HND", 900)
+    slow = flight("ORY", "NRT", 500)
+    slow["outbound"].update(stops=1, durationSeconds=60000, departureTime=f"{DAY}T06:00:00",
+                            arrivalTime=f"{DAY + timedelta(days=1)}T08:40:00")
+    slow["outbound"]["segments"] = [
+        {"from": "ORY", "to": "IST", "carrierName": "Turkish", "flightNumber": "TK1", "departureTime": f"{DAY}T06:00:00",
+         "arrivalTime": f"{DAY}T10:00:00"},
+        {"from": "IST", "to": "NRT", "carrierName": "Turkish", "flightNumber": "TK2",
+         "departureTime": f"{DAY}T13:00:00", "arrivalTime": f"{DAY + timedelta(days=1)}T08:40:00"},
+    ]
+    late = flight("CDG", "HND", 700)
+    late["outbound"].update(departureTime=f"{DAY}T22:00:00", arrivalTime=f"{DAY + timedelta(days=1)}T18:00:00")
+    twin = dict(slow, price=520)  # mêmes horaires que le moins cher : pas proposé
+    answers["Paris", "Tokyo"] = [direct, slow, late, twin]
+    offer = Prices(cities.get).quote([(PARIS, TOKYO, DAY)])["legs"][0]["offer"]
+    assert offer["price"] == 500 and [s["to"] for s in offer["segments"]] == ["IST", "NRT"]
+    assert offer["arrival"].startswith(str(DAY + timedelta(days=1)))
+    assert [o["price"] for o in offer["options"]] == [900, 700]  # par heure de départ : 10 h, 22 h
+    assert all("options" not in o for o in offer["options"])
+
+
+def test_base_d_avant_les_filtres_reprise(fake, tmp_path):
+    import sqlite3
+    db = sqlite3.connect(tmp_path / "prices.db")
+    db.executescript(
+        "CREATE TABLE offers (from_id INTEGER, to_id INTEGER, flight_day TEXT, seen_day TEXT, seen_at TEXT, offer TEXT,"
+        " PRIMARY KEY (from_id, to_id, flight_day, seen_day));"
+        "CREATE TABLE watched (from_id INTEGER, to_id INTEGER, flight_day TEXT, last_asked TEXT,"
+        " PRIMARY KEY (from_id, to_id, flight_day));")
+    now = datetime.now(timezone.utc)
+    db.execute("INSERT INTO offers VALUES (?,?,?,?,?,?)",
+               (PARIS["id"], TOKYO["id"], DAY.isoformat(), now.date().isoformat(), now.isoformat(), '{"price": 610}'))
+    db.commit()
+    db.close()
+    q = Prices(cities.get).quote([(PARIS, TOKYO, DAY)])
+    assert q["total"] == 610 and fake[1] == []  # prix d'avant gardé, pas de nouvelle recherche

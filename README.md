@@ -29,7 +29,9 @@ Un voyage en avion se transforme en carnet depuis sa page.
 - Étapes à réordonner au doigt ou au clavier, nuits par étape, retour au départ
 - Raccourcissement du trajet : calcul exact jusqu'à 12 villes, approché jusqu'à 20
 - Globe 3D avec survol animé et photo de chaque ville
-- Prix réels en euros, avec compagnies, escales et lien vers chaque vol sur Kiwi.com
+- Prix réels en euros, avec horaires, compagnies, numéros de vol, escales (lieu et durée), bagages compris et lien vers chaque vol sur Kiwi.com
+- Jusqu'à 4 autres vols par trajet : direct, plus rapide, plus tôt, plus tard, ou un peu plus cher
+- Filtres par voyage : voyageurs, classe, escales, heure de départ, durée de vol, bagage cabine ou en soute (envoyés à Kiwi.com ; prix du groupe, bagages compris)
 - Relevé quotidien des vols consultés depuis moins de 30 jours, pour tracer l'évolution du prix
 - Alerte par notification quand le total d'un voyage baisse d'au moins 5 %, même application fermée
 - Installation sur l'écran d'accueil et consultation hors ligne des voyages enregistrés

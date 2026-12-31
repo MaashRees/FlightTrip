@@ -1,4 +1,5 @@
-import type { City, Leg, Quote } from './types';
+import { filtersKey } from './trip';
+import type { City, Filters, Leg, Quote } from './types';
 
 /** Refus du serveur. `code` dit pourquoi, quand le serveur le précise (paused, visitor_quota…). */
 export class ApiError extends Error {
@@ -36,22 +37,27 @@ export const searchCities = (q: string, signal: AbortSignal) =>
 export const optimize = (city_ids: number[], round_trip: boolean) =>
   call<{ city_ids: number[]; km_before: number; km_after: number }>('/api/routes/optimize', post({ city_ids, round_trip }));
 
-export const fetchQuote = (legs: Leg[]) =>
-  call<Quote>('/api/quotes', post({
-    legs: legs.map((l) => ({ from_id: l.from.city.id, to_id: l.to.city.id, date: l.date })),
-  }));
+const legsIn = (legs: Leg[]) => legs.map((l) => ({ from_id: l.from.city.id, to_id: l.to.city.id, date: l.date }));
+const filtersIn = (f: Filters) => ({
+  adults: f.adults, cabin: f.cabin, max_stops: f.maxStops, hours: f.hours, max_hours: f.maxHours,
+  cabin_bag: f.cabinBag, checked_bag: f.checkedBag,
+});
 
-export type AlertState = { on: false } | { on: true; name: string; below: number | null; legs: string };
+/** Prix des vols. `asked` garde les filtres demandés, pour savoir plus tard si ce prix leur correspond. */
+export const fetchQuote = (legs: Leg[], filters: Filters) =>
+  call<Quote>('/api/quotes', post({ legs: legsIn(legs), filters: filtersIn(filters) }))
+    .then((q) => ({ ...q, asked: filtersKey(filters) }));
+
+export type AlertState = { on: false } | { on: true; name: string; below: number | null; legs: string; filters?: string };
 
 export const alertKey = () => call<{ key: string | null }>('/api/alerts/key');
 export const alertStatus = (endpoint: string, trip_id: string) =>
   call<AlertState>('/api/alerts/status', post({ endpoint, trip_id }));
 export const alertOff = (endpoint: string, trip_id: string) =>
   call<AlertState>('/api/alerts/off', post({ endpoint, trip_id }));
-export const alertOn = (sub: PushSubscription, trip_id: string, name: string, legs: Leg[], confirm: boolean) =>
+export const alertOn = (sub: PushSubscription, trip_id: string, name: string, legs: Leg[], filters: Filters, confirm: boolean) =>
   call<AlertState>('/api/alerts/on', post({
-    subscription: sub.toJSON(), trip_id, name, confirm,
-    legs: legs.map((l) => ({ from_id: l.from.city.id, to_id: l.to.city.id, date: l.date })),
+    subscription: sub.toJSON(), trip_id, name, confirm, legs: legsIn(legs), filters: filtersIn(filters),
   }));
 
 /** Auteur et licence de chaque photo, demandés en une fois à Wikimedia Commons. */

@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react';
 import { alertOff, alertOn, alertStatus, type AlertState } from '../lib/api';
 import { price } from '../lib/format';
 import { currentSubscription, pushSupported, subscribe } from '../lib/push';
+import { filtersOf } from '../lib/trip';
 import type { Leg, Trip } from '../lib/types';
 import { Icon } from './Icon';
 import { installed, isApple } from './Install';
 import { Link } from 'wouter';
 import { isMember, useAccount } from '../lib/account';
 
-export function AlertToggle({ trip, legs, signature }: { trip: Trip; legs: Leg[]; signature: string }) {
+/** `signature` : les vols du voyage. `filters` : ses filtres, tels que le serveur les note. */
+export function AlertToggle({ trip, legs, signature, filters }: { trip: Trip; legs: Leg[]; signature: string; filters: string }) {
   const [state, setState] = useState<AlertState>({ on: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -21,14 +23,14 @@ export function AlertToggle({ trip, legs, signature }: { trip: Trip; legs: Leg[]
       const sub = await currentSubscription();
       if (!sub) return;
       let s = await alertStatus(sub.endpoint, trip.id);
-      if (s.on && (s.legs !== signature || s.name !== trip.name)) {
+      if (s.on && (s.legs !== signature || (s.filters ?? '') !== filters || s.name !== trip.name)) {
         // En cas d'échec, l'alerte reste affichée comme active : on peut toujours la couper
-        s = await alertOn(sub, trip.id, trip.name, legs, false).catch(() => s);
+        s = await alertOn(sub, trip.id, trip.name, legs, filtersOf(trip), false).catch(() => s);
       }
       if (live) setState(s);
     })().catch(() => {}); // hors ligne : le bouton reste utilisable plus tard
     return () => { live = false; };
-  }, [trip.id, trip.name, signature]);
+  }, [trip.id, trip.name, signature, filters]);
 
   if (!pushSupported()) {
     return isApple && !installed()
@@ -52,7 +54,7 @@ export function AlertToggle({ trip, legs, signature }: { trip: Trip; legs: Leg[]
         const sub = await currentSubscription();
         setState(sub ? await alertOff(sub.endpoint, trip.id) : { on: false });
       } else {
-        setState(await alertOn(await subscribe(), trip.id, trip.name, legs, true));
+        setState(await alertOn(await subscribe(), trip.id, trip.name, legs, filtersOf(trip), true));
       }
     } catch (e) {
       setError((e as Error).message);

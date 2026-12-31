@@ -38,10 +38,11 @@ def nearest_airport(point: tuple) -> str:
     return large[0] if large else ranked[0][1]
 
 
-def _call(fly_from: str, fly_to: str, first: date, last: date) -> list[dict]:
+def _call(fly_from: str, fly_to: str, first: date, last: date, extra: dict | None = None) -> list[dict]:
     arguments = {
         "flyFrom": fly_from, "flyTo": fly_to, "currency": "EUR", "locale": "fr",
         "departureDate": first.strftime("%d/%m/%Y"), "departureDateTo": last.strftime("%d/%m/%Y"),
+        **(extra or {}),
     }
     request = urllib.request.Request(
         URL,
@@ -71,8 +72,9 @@ def _call(fly_from: str, fly_to: str, first: date, last: date) -> list[dict]:
 
 
 def search(origin: tuple, dest: tuple, first: date, last: date, wider: tuple | None = None,
-           spend=lambda: None) -> list[dict]:
+           spend=lambda: None, extra: dict | None = None) -> list[dict]:
     """Vols du moins cher au plus cher. `origin` et `dest` : (nom, (lat, lng)).
+    `extra` : filtres passés tels quels à Kiwi (voyageurs, classe, escales, horaires, bagages).
 
     Premier essai avec les noms, pour couvrir tous les aéroports d'une ville. Sans
     résultat valable, second et dernier essai avec les codes, sur les dates `wider`.
@@ -86,14 +88,14 @@ def search(origin: tuple, dest: tuple, first: date, last: date, wider: tuple | N
         return sorted(good, key=lambda i: i["price"])
 
     spend()
-    flights = keep(_call(origin[0], dest[0], first, last))
+    flights = keep(_call(origin[0], dest[0], first, last, extra))
     if flights:
         return flights
     a, b = nearest_airport(origin[1]), nearest_airport(dest[1])
     if a == b:
         return []
     spend()
-    found = _call(a, b, *(wider or (first, last)))
+    found = _call(a, b, *(wider or (first, last)), extra)
     return sorted(
         (i for i in found if i["outbound"]["from"] == a and i["outbound"]["to"] == b),
         key=lambda i: i["price"],

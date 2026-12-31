@@ -11,7 +11,8 @@ import { country, km, plural } from '../lib/format';
 import { distanceKm } from '../lib/geo';
 import { useShowOnGlobe } from '../lib/scene';
 import { saveTrip, useTrips } from '../lib/store';
-import { addDays, today } from '../lib/trip';
+import { addDays, filtersOf, hasFilters, today } from '../lib/trip';
+import { FlightFilters } from '../components/FlightFilters';
 import type { City, Stop, Trip } from '../lib/types';
 
 const MAX = 20;
@@ -30,6 +31,7 @@ function Editor({ existing }: { existing?: Trip }) {
   const [roundTrip, setRoundTrip] = useState(existing?.roundTrip ?? true);
   const [start, setStart] = useState(existing?.start ?? addDays(today(), 60));
   const [name, setName] = useState(existing?.name ?? '');
+  const [filters, setFilters] = useState(filtersOf(existing ?? {}));
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const cities = stops.map((s) => s.city);
@@ -60,7 +62,7 @@ function Editor({ existing }: { existing?: Trip }) {
     const auto = far.length > 2 ? `${far[0]}, ${far[1]} et ${plural(far.length - 2, 'autre')}` : far.join(' et ');
     const trip: Trip = {
       ...existing, id: existing?.id ?? crypto.randomUUID?.() ?? String(Date.now()),
-      name: name.trim() || auto, start, roundTrip, stops,
+      name: name.trim() || auto, start, roundTrip, stops, filters: hasFilters(filters) ? filters : undefined,
     };
     try {
       saveTrip(trip);
@@ -114,6 +116,7 @@ function Editor({ existing }: { existing?: Trip }) {
             <label>Date de départ<input type="date" value={start} min={today()} max={addDays(today(), 3 * 366)} required onChange={(e) => e.target.value && setStart(e.target.value)} /></label>
             <label>Nom du voyage<input value={name} maxLength={60} placeholder="Mon tour du monde" onChange={(e) => setName(e.target.value)} /></label>
           </div>
+          <FlightFilters value={filters} onChange={setFilters} />
           <button className="button" onClick={save}>{existing ? 'Enregistrer' : 'Créer le voyage'}</button>
         </>
       )}

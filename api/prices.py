@@ -25,16 +25,36 @@ VISITOR_SHARE = 0.75             # le reste du quota est gardé pour le relevé 
 FLEX = timedelta(days=3)         # élargissement si aucun vol le jour voulu
 ON_SALE = timedelta(days=366)    # plus loin, les compagnies ne vendent pas encore : rien à chercher
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS offers (
-  from_id INTEGER, to_id INTEGER, flight_day TEXT, seen_day TEXT, seen_at TEXT, offer TEXT,
-  PRIMARY KEY (from_id, to_id, flight_day, seen_day)
-);
-CREATE TABLE IF NOT EXISTS watched (
-  from_id INTEGER, to_id INTEGER, flight_day TEXT, last_asked TEXT,
-  PRIMARY KEY (from_id, to_id, flight_day)
-);
-"""
+MAX_OPTIONS = 4                  # autres vols proposés pour chaque trajet
+HOURS = {"morning": (5, 12), "afternoon": (12, 18), "evening": (18, 23)}  # heure de départ, locale
+
+# Un vol est repéré par (ville de départ, ville d'arrivée, jour, filtres). `filters` vaut ''
+# sans filtre : les prix enregistrés avant l'arrivée des filtres restent valables.
+TABLES = {
+    "offers": """CREATE TABLE IF NOT EXISTS offers (
+  from_id INTEGER, to_id INTEGER, flight_day TEXT, filters TEXT NOT NULL DEFAULT '',
+  seen_day TEXT, seen_at TEXT, offer TEXT,
+  PRIMARY KEY (from_id, to_id, flight_day, filters, seen_day)
+)""",
+    "watched": """CREATE TABLE IF NOT EXISTS watched (
+  from_id INTEGER, to_id INTEGER, flight_day TEXT, filters TEXT NOT NULL DEFAULT '', last_asked TEXT,
+  PRIMARY KEY (from_id, to_id, flight_day, filters)
+)""",
+}
+OLD_COLUMNS = {
+    "offers": "from_id, to_id, flight_day, '', seen_day, seen_at, offer",
+    "watched": "from_id, to_id, flight_day, '', last_asked",
+}
+
+
+def _setup(db: sqlite3.Connection) -> None:
+    for table, create in TABLES.items():
+        columns = [c[1] for c in db.execute(f"PRAGMA table_info({table})")]
+        if columns and "filters" not in columns:  # base d'avant les filtres : on la recopie
+            db.executescript(
+                f"BEGIN; ALTER TABLE {table} RENAME TO old_{table}; {create}; "
+                f"INSERT INTO {table} SELECT {OLD_COLUMNS[table]} FROM old_{table}; DROP TABLE old_{table}; COMMIT;")
+        db.executescript(create + ";")
 
 
 def connect() -> sqlite3.Connection:
@@ -42,18 +62,62 @@ def connect() -> sqlite3.Connection:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         db = sqlite3.connect(path, check_same_thread=False)
-        db.executescript(SCHEMA)
+        _setup(db)
     except (OSError, sqlite3.OperationalError) as e:
         log.warning("Historique non conservé, %s inaccessible : %s", path, e)
         db = sqlite3.connect(":memory:", check_same_thread=False)
-        db.executescript(SCHEMA)
+        _setup(db)
     return db
+
+
+def signature(adults: int = 1, cabin: str = "M", max_stops: int | None = None, hours: str = "any",
+              max_hours: int | None = None, cabin_bag: bool = False, checked_bag: bool = False) -> str:
+    """Filtres d'un voyage en texte court et stable, '' sans filtre. Ex. : 'a2.s0.hmorning.b'."""
+    parts = []
+    if adults != 1:
+        parts.append(f"a{adults}")
+    if cabin != "M":
+        parts.append(f"c{cabin}")
+    if max_stops is not None:
+        parts.append(f"s{max_stops}")
+    if hours != "any":
+        parts.append(f"h{hours}")
+    if max_hours:
+        parts.append(f"d{max_hours}")
+    if cabin_bag:
+        parts.append("b")
+    if checked_bag:
+        parts.append("k")
+    return ".".join(parts)
+
+
+def kiwi_args(filters: str) -> dict:
+    """Ce que Kiwi doit recevoir pour ces filtres. Les prix sont alors ceux du groupe, bagages compris."""
+    args, adults, parts = {}, 1, [p for p in filters.split(".") if p]
+    for part in parts:
+        kind, value = part[0], part[1:]
+        if kind == "a":
+            adults = args["adults"] = int(value)
+        elif kind == "c":
+            args["cabinClass"] = value
+        elif kind == "s":
+            args["max_sector_stopovers"] = int(value)
+        elif kind == "h":
+            args["dtime_from"], args["dtime_to"] = HOURS[value]
+        elif kind == "d":
+            args["max_fly_duration"] = int(value)
+    if "b" in parts:
+        args["adults_hand_bags"] = [1] * adults
+    if "k" in parts:
+        args["adults_hold_bags"] = [1] * adults
+    return args
 
 
 def summarize(flight: dict) -> dict:
     """Ce que l'application affiche d'un vol Kiwi."""
     out = flight["outbound"]
     url = flight.get("bookingUrl") or ""
+    bags = flight.get("baggage") or {}
     return {
         "price": round(flight["price"]),
         "duration_min": round(out["durationSeconds"] / 60),
@@ -61,9 +125,39 @@ def summarize(flight: dict) -> dict:
         "from_iata": out["from"], "to_iata": out["to"],
         "departure": out["departureTime"], "arrival": out["arrivalTime"],
         "airlines": list(dict.fromkeys(s["carrierName"] for s in out["segments"])),
-        "cabin_bag": bool((flight.get("baggage") or {}).get("cabinBag")),
+        "segments": [
+            {"from": s.get("from"), "to": s.get("to"), "departure": s.get("departureTime"),
+             "arrival": s.get("arrivalTime"), "airline": s.get("carrierName"), "flight": s.get("flightNumber")}
+            for s in out["segments"]
+        ],
+        "bags": {"personal": bags.get("personalItem", 0), "cabin": bags.get("cabinBag", 0),
+                 "checked": bags.get("checkedBag", 0)},
+        "cabin_bag": bool(bags.get("cabinBag")),
         "url": url if url.startswith("https://") else None,
     }
+
+
+def alternatives(flights: list[dict]) -> list[dict]:
+    """Autres vols à proposer, en plus du moins cher : direct, plus rapide, plus tôt, plus tard,
+    puis les moins chers suivants. Triés par heure de départ."""
+    first, rest = flights[0], flights[1:]
+    departure = lambda f: f["outbound"]["departureTime"]
+    candidates = [
+        min((f for f in rest if f["outbound"]["stops"] == 0), key=lambda f: f["price"], default=None),
+        min(rest, key=lambda f: f["outbound"]["durationSeconds"], default=None),
+        min(rest, key=departure, default=None),
+        max(rest, key=departure, default=None),
+        *rest,  # déjà du moins cher au plus cher
+    ]
+    picked, seen = [], {(departure(first), first["outbound"]["arrivalTime"])}
+    for f in candidates:
+        if f is None or (departure(f), f["outbound"]["arrivalTime"]) in seen:
+            continue
+        seen.add((departure(f), f["outbound"]["arrivalTime"]))
+        picked.append(f)
+        if len(picked) == MAX_OPTIONS:
+            break
+    return sorted((summarize(f) for f in picked), key=lambda o: o["departure"] or "")
 
 
 def on_sale(key: tuple) -> bool:
@@ -109,7 +203,7 @@ class Prices:
 
     def latest(self, key: tuple) -> tuple[datetime, dict | None] | None:
         rows = self._rows(
-            "SELECT seen_at, offer FROM offers WHERE from_id=? AND to_id=? AND flight_day=? "
+            "SELECT seen_at, offer FROM offers WHERE from_id=? AND to_id=? AND flight_day=? AND filters=? "
             "ORDER BY seen_at DESC LIMIT 1", key)
         return (datetime.fromisoformat(rows[0][0]), json.loads(rows[0][1])) if rows else None
 
@@ -126,10 +220,12 @@ class Prices:
                 a, b, day = self.get_city(key[0]), self.get_city(key[1]), date.fromisoformat(key[2])
                 place = lambda c: (c["name"].split(" (")[0], (c["lat"], c["lng"]))
                 wider = (max(date.today(), day - FLEX), day + FLEX)
-                flights = kiwi.search(place(a), place(b), day, day, wider, lambda: self._spend(for_visitor))
-                offer = summarize(flights[0]) if flights else None
+                flights = kiwi.search(place(a), place(b), day, day, wider, lambda: self._spend(for_visitor),
+                                      kiwi_args(key[3]))
+                offer = {**summarize(flights[0]), "options": alternatives(flights)} if flights else None
                 self._rows(
-                    "INSERT OR REPLACE INTO offers VALUES (?,?,?,?,?,?)",
+                    "INSERT OR REPLACE INTO offers (from_id, to_id, flight_day, filters, seen_day, seen_at, offer) "
+                    "VALUES (?,?,?,?,?,?,?)",
                     (*key, date.today().isoformat(), now.isoformat(), json.dumps(offer, ensure_ascii=False)))
                 return now, offer
         finally:
@@ -157,19 +253,19 @@ class Prices:
             "seen_at": seen.isoformat() if seen else None, "offer": offer,
         }
 
-    def quote(self, legs: list[tuple[dict, dict, date]]) -> dict:
+    def quote(self, legs: list[tuple[dict, dict, date]], filters: str = "") -> dict:
         today = date.today()
-        keys = [(a["id"], b["id"], day.isoformat()) for a, b, day in legs]
+        keys = [(a["id"], b["id"], day.isoformat(), filters) for a, b, day in legs]
         for key in keys:
             if on_sale(key):
-                self._rows("INSERT OR REPLACE INTO watched VALUES (?,?,?,?)", (*key, today.isoformat()))
+                self._rows("INSERT OR REPLACE INTO watched VALUES (?,?,?,?,?)", (*key, today.isoformat()))
         result = list(self.pool.map(self._leg, keys))
 
         # Le total d'un jour n'existe que si tous les vols ont un prix ce jour-là.
         by_day: dict[str, dict[tuple, int]] = {}
         for key in set(keys):
             for seen_day, offer in self._rows(
-                "SELECT seen_day, offer FROM offers WHERE from_id=? AND to_id=? AND flight_day=?", key):
+                "SELECT seen_day, offer FROM offers WHERE from_id=? AND to_id=? AND flight_day=? AND filters=?", key):
                 if offer := json.loads(offer):
                     by_day.setdefault(seen_day, {})[key] = offer["price"]
         history = [
@@ -178,7 +274,7 @@ class Prices:
         ]
         complete = all(l["offer"] for l in result)
         return {
-            "demo": False, "currency": "EUR", "legs": result, "history": history,
+            "demo": False, "currency": "EUR", "legs": result, "history": history, "filters": filters,
             "total": sum(l["offer"]["price"] for l in result) if complete else None,
         }
 
@@ -194,12 +290,13 @@ class Prices:
         """Relève une fois par jour les vols demandés récemment."""
         today = date.today()
         for key in self.also_watch():
-            self._rows("INSERT OR REPLACE INTO watched VALUES (?,?,?,?)", (*key, today.isoformat()))
+            self._rows("INSERT OR REPLACE INTO watched VALUES (?,?,?,?,?)", (*key, today.isoformat()))
         self._rows("DELETE FROM watched WHERE flight_day < ? OR last_asked < ?",
                    (today.isoformat(), (today - timedelta(days=WATCH_DAYS)).isoformat()))
         todo = self._rows(
-            "SELECT from_id, to_id, flight_day FROM watched w WHERE NOT EXISTS (SELECT 1 FROM offers o "
-            "WHERE o.from_id=w.from_id AND o.to_id=w.to_id AND o.flight_day=w.flight_day AND o.seen_day=?)",
+            "SELECT from_id, to_id, flight_day, filters FROM watched w WHERE NOT EXISTS (SELECT 1 FROM offers o "
+            "WHERE o.from_id=w.from_id AND o.to_id=w.to_id AND o.flight_day=w.flight_day AND o.filters=w.filters "
+            "AND o.seen_day=?)",
             (today.isoformat(),))
         done = 0
         for key in todo:

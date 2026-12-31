@@ -6,12 +6,13 @@ import { Icon } from '../components/Icon';
 import { Picture } from '../components/Picture';
 import { PriceChart } from '../components/PriceChart';
 import { fetchQuote, photoCredits } from '../lib/api';
-import { country, dayMonth, duration, fullDate, km, plural, price, stopsLabel } from '../lib/format';
+import { FlightLeg } from '../components/FlightLeg';
+import { country, dayMonth, filtersText, fullDate, km, plural, price } from '../lib/format';
 import { distanceKm } from '../lib/geo';
 import { setScene, useScene, useShowOnGlobe } from '../lib/scene';
 import { fromTrip } from '../lib/guide';
 import { deleteTrip, patchTrip, saveGuide, useTrips } from '../lib/store';
-import { addDays, legsOf, nightsOf, quoteMatches, today } from '../lib/trip';
+import { addDays, filtersKey, filtersOf, hasFilters, legsOf, nightsOf, quoteMatches, today } from '../lib/trip';
 import { dropAlert } from '../lib/push';
 import type { Trip } from '../lib/types';
 
@@ -30,18 +31,20 @@ function Details({ trip }: { trip: Trip }) {
   const quote = quoteMatches(trip) ? trip.quote : undefined;
   const past = trip.start < today();
   const signature = legs.map((l) => `${l.from.city.id}-${l.to.city.id}-${l.date}`).join();
+  const filters = filtersOf(trip);
+  const asked = filtersKey(filters);
   useShowOnGlobe(trip.stops.map((s) => s.city), trip.roundTrip);
 
   useEffect(() => {
     let live = true;
     setError('');
-    fetchQuote(legs).then((quote) => live && patchTrip(trip.id, { quote }, false)).catch((e) => live && setError(e.message));
+    fetchQuote(legs, filters).then((quote) => live && patchTrip(trip.id, { quote }, false)).catch((e) => live && setError(e.message));
     const files = trip.stops.flatMap((s) => (s.city.photo ? [s.city.photo.file] : []));
     if (files.some((f) => !trip.credits?.[f])) {
       photoCredits(files).then((credits) => patchTrip(trip.id, { credits: { ...trip.credits, ...credits } }, false));
     }
     return () => { live = false; };
-  }, [trip.id, signature]);
+  }, [trip.id, signature, asked]);
 
   const history = quote?.history ?? [];
   const low = history.length > 1 ? history.reduce((a, b) => (b.total < a.total ? b : a)) : undefined;
@@ -63,11 +66,15 @@ function Details({ trip }: { trip: Trip }) {
 
       <section aria-labelledby="prix">
         <h2 id="prix">Prix des vols</h2>
+        <p className="note filters-line">
+          {hasFilters(filters) ? `Filtres : ${filtersText(filters)}.` : 'Sans filtre : le vol le moins cher de chaque jour.'}{' '}
+          <Link href={`/voyage/${trip.id}/modifier`}>{hasFilters(filters) ? 'Changer les filtres' : 'Ajouter des filtres'}</Link>
+        </p>
         {quote ? (
           <>
             {quote.demo && <p className="demo"><b>Prix fictifs.</b> Ils servent à essayer l’application : ne réserve rien d’après ces montants.</p>}
             {missing.length < legs.length && (
-              <p className="total">{price(known)}<small>par personne, {missing.length ? `${legs.length - missing.length} vols sur ${legs.length}` : plural(legs.length, 'vol')}</small></p>
+              <p className="total">{price(known)}<small>{filters.adults > 1 ? `pour ${filters.adults} voyageurs` : 'par personne'}, {missing.length ? `${legs.length - missing.length} vols sur ${legs.length}` : plural(legs.length, 'vol')}</small></p>
             )}
             {missing.length > 0 && <p className="warning">{missing.some((l) => l.problem === 'error')
               ? 'Kiwi.com n’a pas répondu pour tous les vols. Rouvre ce voyage dans quelques minutes.'
@@ -85,8 +92,8 @@ function Details({ trip }: { trip: Trip }) {
                 </p>
               </>
             ) : quote.total !== null && <p className="note">Le suivi commence aujourd’hui : la courbe apparaîtra dès demain.</p>}
-            {!quote.demo && !past && <AlertToggle trip={trip} legs={legs} signature={signature} />}
-            {!quote.demo && <p className="note">Prix les plus bas trouvés sur Kiwi.com pour un adulte.{quote.legs.some((l) => l.offer && !l.offer.cabin_bag) && ' Certains ne comprennent qu’un petit sac, sans bagage cabine.'} Vérifie toujours le prix avant de réserver.</p>}
+            {!quote.demo && !past && <AlertToggle trip={trip} legs={legs} signature={signature} filters={quote.filters ?? ''} />}
+            {!quote.demo && <p className="note">Prix les plus bas trouvés sur Kiwi.com {filters.adults > 1 ? `pour ${filters.adults} adultes` : 'pour un adulte'}{filters.cabinBag || filters.checkedBag ? ', bagages demandés compris' : ''}.{!filters.cabinBag && quote.legs.some((l) => l.offer && !l.offer.cabin_bag) && ' Certains ne comprennent qu’un petit sac, sans bagage cabine.'} Horaires en heure locale. Vérifie toujours le prix avant de réserver.</p>}
           </>
         ) : !error && <p className="note">Recherche des vols, quelques secondes…</p>}
         {error && <p className="note" role="status">{error}{quote && ' Les derniers prix connus sont affichés.'}{/essai gratuit/.test(error) && <> <Link href="/compte">Commencer l’essai</Link></>}</p>}
@@ -97,24 +104,10 @@ function Details({ trip }: { trip: Trip }) {
         <ol className="timeline">
           <li className="flight origin"><Icon name="play" /><div><strong>Départ de {trip.stops[0].city.name}</strong></div></li>
           {legs.map((l, i) => {
-            const q = quote?.legs[i];
-            const o = q?.offer;
-            const day = o?.departure?.slice(0, 10) ?? l.date;
             const back = trip.roundTrip && i === legs.length - 1;
             return (
               <li key={i}>
-                <div className="flight">
-                  <span className="flight-date">{dayMonth(day)}</span>
-                  <span>{o ? `${duration(o.duration_min)}, ${stopsLabel(o.stops).toLowerCase()}` : q?.problem === 'none' ? 'Aucun vol trouvé' : q?.problem === 'later' ? 'Pas encore en vente' : q?.problem ? 'Prix indisponible' : 'Vol'}</span>
-                  {o && <b>{price(o.price)}</b>}
-                  {o && o.from_iata && (
-                    <span className="flight-more">
-                      {o.from_iata} – {o.to_iata}, {o.airlines.join(', ')}
-                      {day !== l.date && <em> Rien trouvé le {dayMonth(l.date)}, voici le {dayMonth(day)}.</em>}
-                      {o.url && <> <a href={o.url} target="_blank" rel="noreferrer">Voir ce vol sur Kiwi.com</a></>}
-                    </span>
-                  )}
-                </div>
+                <FlightLeg date={l.date} q={quote?.legs[i]} />
                 {back ? <p className="return">Retour à <strong>{l.to.city.name}</strong></p> : (
                   <article className="city">
                     {l.to.city.photo && <Picture photo={l.to.city.photo} alt={`Vue de ${l.to.city.name}`} large />}

@@ -18,3 +18,28 @@ export const fullDate = make({ day: 'numeric', month: 'long', year: 'numeric' })
 export const duration = (min: number) => `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`;
 export const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
 export const stopsLabel = (n: number) => (n === 0 ? 'Direct' : plural(n, 'escale'));
+
+/** Heure locale d'un horaire Kiwi ('2027-03-01T18:15:00'), sans conversion de fuseau. */
+export const clock = (iso: string) => iso.slice(11, 16);
+/** Jours entre deux horaires locaux : un vol qui arrive le lendemain donne 1. */
+export const dayShift = (from: string, to: string) =>
+  Math.round((Date.parse(`${to.slice(0, 10)}T12:00:00Z`) - Date.parse(`${from.slice(0, 10)}T12:00:00Z`)) / 86_400_000);
+/** Minutes entre deux horaires locaux du même aéroport (une escale). */
+export const minutesBetween = (from: string, to: string) =>
+  Math.round((Date.parse(`${to}Z`) - Date.parse(`${from}Z`)) / 60_000);
+
+const CABINS = { M: 'économique', W: 'économique premium', C: 'affaires', F: 'première' } as const;
+const HOURS = { any: '', morning: 'départ le matin', afternoon: 'départ l’après-midi', evening: 'départ le soir' } as const;
+
+/** Les filtres d'un voyage, en une ligne. */
+export function filtersText(f: import('./types').Filters): string {
+  return [
+    plural(f.adults, 'adulte'),
+    f.cabin !== 'M' && `classe ${CABINS[f.cabin]}`,
+    f.maxStops === 0 ? 'vols directs' : f.maxStops !== null && `${plural(f.maxStops, 'escale')} au plus`,
+    HOURS[f.hours],
+    f.maxHours && `${f.maxHours} h de vol au plus`,
+    f.cabinBag && 'bagage cabine',
+    f.checkedBag && 'bagage en soute',
+  ].filter(Boolean).join(', ');
+}
