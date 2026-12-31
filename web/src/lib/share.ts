@@ -1,3 +1,4 @@
+import { useEffect, useSyncExternalStore } from 'react';
 import { ApiError, createShare, deleteShare, readShare, updateShare } from './api';
 import { parseGuide } from './guide';
 import type { Guide } from './types';
@@ -21,9 +22,21 @@ const b64big = (bytes: Uint8Array) => {
 const readLinks = (): Record<string, Link> => {
   try { return JSON.parse(localStorage.getItem(LINKS) ?? '{}') ?? {}; } catch { return {}; }
 };
-const writeLinks = (all: Record<string, Link>) => localStorage.setItem(LINKS, JSON.stringify(all));
+let version = 0; // change à chaque écriture : les pages ouvertes relisent le lien
+const listeners = new Set<() => void>();
+const writeLinks = (all: Record<string, Link>) => {
+  localStorage.setItem(LINKS, JSON.stringify(all));
+  version++;
+  listeners.forEach((l) => l());
+};
+const subscribe = (l: () => void) => { listeners.add(l); return () => listeners.delete(l); };
 
 export const linkOf = (guideId: string): Link | null => readLinks()[guideId] ?? null;
+/** Le lien du carnet, tenu à jour quand il change (mise à jour automatique comprise). */
+export function useLink(guideId: string): Link | null {
+  useSyncExternalStore(subscribe, () => version);
+  return linkOf(guideId);
+}
 export const urlOf = (link: Link) => `${location.origin}/partage/${link.id}#${link.key}`;
 
 async function encrypt(guide: Guide, key: Uint8Array<ArrayBuffer>): Promise<string> {
@@ -40,6 +53,7 @@ export async function publish(guide: Guide): Promise<Link> {
   const links = readLinks();
   const known = links[guide.id];
   const key = known ? unb64(known.key) : crypto.getRandomValues(new Uint8Array(32));
+  const startedAt = Date.now(); // un changement fait pendant l'envoi sera renvoyé ensuite
   const data = await encrypt(guide, key);
   let saved;
   try {
@@ -48,7 +62,7 @@ export async function publish(guide: Guide): Promise<Link> {
     if (!known || !(e instanceof ApiError && e.status === 404)) throw e;
     saved = await createShare(data); // lien expiré ou retiré ailleurs : on en refait un
   }
-  const link = { id: saved.id, key: b64(key), updatedAt: Date.now(), expiresAt: saved.expires_at * 1000 };
+  const link = { id: saved.id, key: b64(key), updatedAt: startedAt, expiresAt: saved.expires_at * 1000 };
   writeLinks({ ...readLinks(), [guide.id]: link });
   return link;
 }
@@ -73,4 +87,36 @@ export async function openShared(id: string, key: string): Promise<Guide> {
   } catch {
     throw new Error('Ce lien est incomplet : demande à son auteur de te le renvoyer en entier.');
   }
+}
+
+/* Mise à jour automatique : quelques secondes après un changement du carnet (fait ici, ou sur un
+   autre appareil puis synchronisé), le lien créé sur cet appareil reçoit la nouvelle version. */
+const WAIT_MS = 4000;
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
+
+const outdated = (g: Guide) => {
+  const link = linkOf(g.id);
+  return !!link && (g.updatedAt ?? 0) > link.updatedAt;
+};
+
+function schedule(guides: Guide[]) {
+  for (const g of guides) {
+    if (!outdated(g)) continue;
+    clearTimeout(timers.get(g.id));
+    timers.set(g.id, setTimeout(() => {
+      timers.delete(g.id);
+      if (navigator.onLine && outdated(g)) publish(g).catch(() => { /* réessayé au prochain changement ou au retour du réseau */ });
+    }, WAIT_MS));
+  }
+}
+
+/** À placer une fois dans l'application. `member` : essai ou compte actif, sinon rien n'est envoyé. */
+export function useAutoShare(guides: Guide[], member: boolean) {
+  useEffect(() => { if (member) schedule(guides); }, [guides, member]);
+  useEffect(() => {
+    if (!member) return;
+    const again = () => schedule(guides);
+    addEventListener('online', again);
+    return () => removeEventListener('online', again);
+  }, [guides, member]);
 }

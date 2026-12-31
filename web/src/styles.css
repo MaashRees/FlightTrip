@@ -300,3 +300,4 @@ select { appearance: none; font-family: inherit; padding-right: 40px; background
 .more-options { margin-top: 8px; }
 .more-options > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--ink); text-decoration: underline; }
 .tag.chosen { display: inline-block; margin-bottom: 4px; background: var(--route); color: var(--on-route); font-weight: 700; }
+.filter-row > span:first-child small { display: block; font-weight: 400; font-size: 0.85rem; color: var(--soft); }

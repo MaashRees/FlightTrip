@@ -39,7 +39,7 @@ export const optimize = (city_ids: number[], round_trip: boolean) =>
 
 const legsIn = (legs: Leg[]) => legs.map((l) => ({ from_id: l.from.city.id, to_id: l.to.city.id, date: l.date }));
 const filtersIn = (f: Filters) => ({
-  adults: f.adults, cabin: f.cabin, max_stops: f.maxStops, hours: f.hours, max_hours: f.maxHours,
+  adults: f.adults, children: f.children ?? 0, infants: f.infants ?? 0, sort: f.sort ?? 'price', cabin: f.cabin, max_stops: f.maxStops, hours: f.hours, max_hours: f.maxHours,
   cabin_bag: f.cabinBag, checked_bag: f.checkedBag,
 });
 

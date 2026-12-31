@@ -13,7 +13,8 @@ const GUIDE: [string, ReactNode][] = [
     <p>Sous chaque vol, « Voir les autres vols » propose d’autres horaires du même jour : direct, plus rapide, plus tôt ou plus tard. « Choisir ce vol » le met à la place du moins cher dans le total ; « Reprendre le moins cher » annule. La courbe et l’alerte suivent toujours les vols les moins chers.</p>
   </>],
   ['Filtrer les vols', <>
-    <p>Ouvre « Filtres des vols » en créant ou en modifiant un voyage : nombre de voyageurs, classe, vols directs ou nombre d’escales, heure de départ, durée de vol, bagage cabine ou en soute.</p>
+    <p>Ouvre « Filtres des vols » en créant ou en modifiant un voyage : vol proposé, adultes, enfants (2 à 11 ans), bébés (moins de 2 ans, sur les genoux), classe, vols directs ou nombre d’escales, heure de départ, durée de vol, bagage cabine ou en soute.</p>
+    <p>« Vol proposé » choisit le vol compté dans le total : le moins cher, le plus rapide, ou le meilleur compromis. Le meilleur compromis compte 15 € par heure de voyage en moins et par voyageur : il évite par exemple un vol de 11 h avec une nuit d’escale pour 40 € d’économie.</p>
     <p>Les filtres valent pour tous les vols du voyage. Avec plusieurs voyageurs ou des bagages, les prix sont ceux du groupe, bagages compris. Une alerte de prix suit les filtres du voyage.</p>
   </>],
   ['Suivre le prix des vols', <>
@@ -22,7 +23,7 @@ const GUIDE: [string, ReactNode][] = [
     <p>Les vols à plus d’un an ne sont pas encore en vente : leur prix apparaîtra plus tard.</p>
   </>],
   ['Tenir un carnet de route', <>
-    <p>Un carnet prépare un voyage jour par jour, avec ou sans vols, avec ou sans dates. Pars du modèle « Tour de l’Islande », d’un carnet vide, ou d’un voyage en avion (bouton « Créer le carnet de route »).</p>
+    <p>Un carnet prépare un voyage jour par jour, avec ou sans vols, avec ou sans dates. Pars du modèle « Tour de l’Islande », d’un carnet vide, ou d’un voyage en avion (bouton « Créer le carnet de route »). Depuis un voyage, les vols retenus sont repris : horaires dans les notes des étapes, prix dans le budget, et « Réserver le vol… » dans la liste « À préparer ».</p>
     <p>Dans chaque étape : lieux à voir, notes, où dormir. « Ajouter un lieu » cherche dans Wikipédia, et propose ce qui est connu à 10, 30 ou 80 km.</p>
     <p>Les onglets « À préparer » et « Budget » gardent ta liste d’affaires et tes dépenses, au total, par personne et par jour.</p>
   </>],
@@ -53,7 +54,7 @@ const ACCOUNT_GUIDE: [string, ReactNode][] = [
   </>],
   ['Partager un carnet par lien', <>
     <p>Sur la page du carnet, touche « Partager », puis « Créer un lien ». Le destinataire n’a pas besoin de compte : il voit le carnet et peut l’ajouter à ses carnets.</p>
-    <p>Le carnet est chiffré sur ton appareil et la clé est dans le lien : le serveur ne peut pas le lire. Après des changements, touche « Mettre à jour » pour que le lien les montre. « Retirer le lien » le coupe pour tout le monde.</p>
+    <p>Le carnet est chiffré sur ton appareil et la clé est dans le lien : le serveur ne peut pas le lire. Le lien se met à jour tout seul quelques secondes après chaque changement, depuis l’appareil qui l’a créé. Supprimer le carnet retire aussi son lien. « Retirer le lien » le coupe pour tout le monde.</p>
   </>],
 ];
 

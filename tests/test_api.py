@@ -85,7 +85,10 @@ def test_filtres_de_vol():
     assert two["total"] == 2 * alone["total"]  # prix du groupe
     offer = two["legs"][0]["offer"]
     assert offer["departure"] < offer["arrival"] and len(offer["options"]) == 3
-    for wrong in ({"adults": 0}, {"adults": 10}, {"cabin": "X"}, {"hours": "nuit"}, {"max_stops": 3}):
+    family = client.post("/api/quotes", json={"legs": legs, "filters": {"adults": 2, "children": 1, "sort": "quality"}}).json()
+    assert family["total"] == 3 * alone["total"] and family["filters"] == "a2.e1.oquality"
+    for wrong in ({"adults": 0}, {"adults": 10}, {"cabin": "X"}, {"hours": "nuit"}, {"max_stops": 3},
+                  {"adults": 5, "children": 5}, {"infants": 2}, {"sort": "avis"}, {"children": -1}):
         assert client.post("/api/quotes", json={"legs": legs, "filters": wrong}).status_code == 422
 
 

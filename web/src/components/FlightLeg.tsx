@@ -1,6 +1,9 @@
-import { clock, dayMonth, dayShift, duration, minutesBetween, price, stopsLabel } from '../lib/format';
+import { clock, dayMonth, dayShift, duration, minutesBetween, price, SORTS, stopsLabel } from '../lib/format';
 import { flightId, pickFlight } from '../lib/trip';
-import type { Offer, QuoteLeg } from '../lib/types';
+import type { Filters, Offer, QuoteLeg } from '../lib/types';
+
+type Sort = NonNullable<Filters['sort']>;
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 /** Heures de départ et d'arrivée, avec « +1 » quand le vol arrive le lendemain. */
 function Times({ o }: { o: Offer }) {
@@ -34,9 +37,10 @@ function bags(o: Offer): string | null {
 
 const flights = (o: Offer) => (o.segments ?? []).map((s) => s.flight).filter(Boolean).join(', ');
 
-/** Ce qui distingue un autre vol du moins cher. */
+/** Ce qui distingue un autre vol de celui proposé (all[0]). */
 function tags(o: Offer, all: Offer[]): string[] {
   const t: string[] = [];
+  if (o.price === Math.min(...all.map((x) => x.price)) && o.price < all[0].price) t.push('Le moins cher');
   if (o.duration_min === Math.min(...all.map((x) => x.duration_min)) && o.duration_min <= all[0].duration_min - 30) t.push('Le plus rapide');
   if (o.stops === 0 && all[0].stops > 0) t.push('Direct');
   const dep = all.map((x) => x.departure ?? '').filter(Boolean).sort();
@@ -46,8 +50,8 @@ function tags(o: Offer, all: Offer[]): string[] {
 }
 
 /** Un autre vol possible, avec son écart de prix et le bouton pour le prendre. */
-function Option({ a, shown, day, tags: t, onChoose, cheapest }:
-  { a: Offer; shown: Offer; day: string; tags: string[]; onChoose: (id: string | null) => void; cheapest: boolean }) {
+function Option({ a, shown, day, tags: t, onChoose, proposed, sort }:
+  { a: Offer; shown: Offer; day: string; tags: string[]; onChoose: (id: string | null) => void; proposed: boolean; sort: Sort }) {
   const diff = a.price - shown.price;
   return (
     <li>
@@ -56,24 +60,24 @@ function Option({ a, shown, day, tags: t, onChoose, cheapest }:
         <Times o={a} />
         <b>{price(a.price)}{diff !== 0 && <small> {diff > 0 ? '+' : '−'}{price(Math.abs(diff))}</small>}</b>
       </div>
-      {(cheapest || t.length > 0) && <div className="option-tags">{cheapest && <span className="tag">Le moins cher</span>}{t.map((x) => <span key={x} className="tag">{x}</span>)}</div>}
+      {(proposed || t.length > 0) && <div className="option-tags">{proposed && <span className="tag">{cap(SORTS[sort])}</span>}{t.filter((x) => !proposed || x.toLowerCase() !== SORTS[sort]).map((x) => <span key={x} className="tag">{x}</span>)}</div>}
       <p>
         {duration(a.duration_min)}, {stopsLabel(a.stops).toLowerCase()}{a.from_iata && `, ${a.from_iata} → ${a.to_iata}`}, {a.airlines.join(', ')}{flights(a) && <small> ({flights(a)})</small>}
         {layovers(a).length > 0 && <><br />{layovers(a).join(' ; ')}</>}
         {bags(a) && <><br />{bags(a)}</>}
         {a.url && <><br /><a href={a.url} target="_blank" rel="noreferrer">Voir ce vol sur Kiwi.com</a></>}
       </p>
-      <button type="button" className="secondary choose" onClick={() => onChoose(cheapest ? null : flightId(a))}>
-        {cheapest ? 'Reprendre le moins cher' : 'Choisir ce vol'}
+      <button type="button" className="secondary choose" onClick={() => onChoose(proposed ? null : flightId(a))}>
+        {proposed ? `Reprendre ${SORTS[sort]}` : 'Choisir ce vol'}
       </button>
     </li>
   );
 }
 
 /** Un vol du voyage : horaires, escales, compagnies, bagages, lien, et les autres vols possibles.
- *  Le vol affiché est celui choisi, s'il y en a un, sinon le moins cher. */
-export function FlightLeg({ date, q, choice, onChoose }:
-  { date: string; q?: QuoteLeg; choice?: string; onChoose: (id: string | null) => void }) {
+ *  Le vol affiché est celui choisi, s'il y en a un, sinon celui proposé selon le tri (le moins cher par défaut). */
+export function FlightLeg({ date, q, choice, onChoose, sort = 'price' }:
+  { date: string; q?: QuoteLeg; choice?: string; onChoose: (id: string | null) => void; sort?: Sort }) {
   const cheapest = q?.offer ?? null;
   const { offer: o, chosen, lost } = pickFlight(q, choice);
   const day = o?.departure?.slice(0, 10) ?? date;
@@ -81,9 +85,9 @@ export function FlightLeg({ date, q, choice, onChoose }:
   const notShown = (a: Offer) => !o || flightId(a) !== flightId(o);
   const options = cheapest ? [...(chosen ? [cheapest] : []), ...(cheapest.options ?? [])].filter(notShown) : [];
   const others = (cheapest?.others ?? []).filter(notShown);
-  const all = cheapest ? [cheapest, ...(cheapest.options ?? [])] : [];
+  const all = cheapest ? [cheapest, ...(cheapest.options ?? []), ...(cheapest.others ?? [])] : [];
   const item = (a: Offer, i: number, t: string[]) =>
-    <Option key={i} a={a} shown={o!} day={day} tags={t} onChoose={onChoose} cheapest={!!cheapest && flightId(a) === flightId(cheapest)} />;
+    <Option key={i} a={a} shown={o!} day={day} tags={t} onChoose={onChoose} sort={sort} proposed={!!cheapest && flightId(a) === flightId(cheapest)} />;
   return (
     <div className="flight">
       <span className="flight-date">{dayMonth(day)}</span>
@@ -97,7 +101,7 @@ export function FlightLeg({ date, q, choice, onChoose }:
           {stops.length > 0 && <><br />{stops.join(' ; ')}</>}
           {bags(o) && <><br />{bags(o)}</>}
           {day !== date && <em> Rien trouvé le {dayMonth(date)}, voici le {dayMonth(day)}.</em>}
-          {lost && <em> Le vol que tu avais choisi n’est plus proposé : voici le moins cher.</em>}
+          {lost && <em> Le vol que tu avais choisi n’est plus proposé : voici {SORTS[sort]}.</em>}
           {o.url && <><br /><a href={o.url} target="_blank" rel="noreferrer">Voir ce vol sur Kiwi.com</a></>}
         </span>
       )}

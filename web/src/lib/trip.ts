@@ -1,12 +1,19 @@
 import type { Filters, Leg, Offer, QuoteLeg, Trip } from './types';
 
 export const DEFAULT_FILTERS: Filters = {
-  adults: 1, cabin: 'M', maxStops: null, hours: 'any', maxHours: null, cabinBag: false, checkedBag: false,
+  adults: 1, children: 0, infants: 0, sort: 'price', cabin: 'M', maxStops: null, hours: 'any', maxHours: null,
+  cabinBag: false, checkedBag: false,
 };
 export const filtersOf = (trip: Pick<Trip, 'filters'>): Filters => ({ ...DEFAULT_FILTERS, ...trip.filters });
 /** Texte stable des filtres, pour savoir si un prix enregistré leur correspond. */
-export const filtersKey = (f: Filters) =>
-  JSON.stringify([f.adults, f.cabin, f.maxStops, f.hours, f.maxHours, f.cabinBag, f.checkedBag]);
+export const filtersKey = (f: Filters) => {
+  const key: unknown[] = [f.adults, f.cabin, f.maxStops, f.hours, f.maxHours, f.cabinBag, f.checkedBag];
+  // ajoutés ensuite : seulement s'ils servent, pour que les prix déjà enregistrés restent valables
+  if (f.children || f.infants || (f.sort ?? 'price') !== 'price') key.push(f.children ?? 0, f.infants ?? 0, f.sort ?? 'price');
+  return JSON.stringify(key);
+};
+/** Tous les voyageurs, bébés compris. */
+export const peopleOf = (f: Filters) => f.adults + (f.children ?? 0) + (f.infants ?? 0);
 export const hasFilters = (f: Filters) => filtersKey(f) !== filtersKey(DEFAULT_FILTERS);
 
 export function addDays(iso: string, days: number): string {

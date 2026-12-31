@@ -133,6 +133,38 @@ def test_filtres_envoyes_a_kiwi_et_prix_a_part(fake):
     assert p.quote([(PARIS, TOKYO, DAY)], filters)["total"] == 600 and len(calls) == 2
 
 
+def test_enfants_bebes_et_tri_envoyes_a_kiwi():
+    filters = prices_module.signature(adults=2, children=1, infants=1, cabin_bag=True, sort="quality")
+    assert filters == "a2.e1.n1.b.oquality"
+    assert prices_module.kiwi_args(filters) == {
+        "adults": 2, "children": 1, "infants": 1, "sort": "quality",
+        "adults_hand_bags": [1, 1], "children_hand_bags": [1]}
+    assert prices_module.travelers(filters) == 3 and prices_module.travelers("") == 1
+    assert prices_module.signature(sort="price") == ""  # le tri par défaut ne change rien
+
+
+def _three():
+    cheap_slow = flight("CDG", "HND", 400)
+    cheap_slow["outbound"].update(durationSeconds=11 * 3600, stops=1, departureTime=f"{DAY}T06:00:00")
+    middle = flight("CDG", "HND", 440)
+    middle["outbound"].update(durationSeconds=3 * 3600, departureTime=f"{DAY}T09:00:00")
+    fast = flight("CDG", "HND", 600)
+    fast["outbound"].update(durationSeconds=2 * 3600, departureTime=f"{DAY}T12:00:00")
+    return [fast, cheap_slow, middle]
+
+
+def test_tri_meilleur_compromis_et_plus_rapide(fake):
+    answers, _ = fake
+    answers["Paris", "Tokyo"] = _three()
+    p = Prices(cities.get)
+    assert p.quote([(PARIS, TOKYO, DAY)])["total"] == 400  # le moins cher, même avec 11 h de voyage
+    best = p.quote([(PARIS, TOKYO, DAY)], "oquality")["legs"][0]["offer"]
+    assert best["price"] == 440  # 40 € de plus pour 8 h de moins
+    assert 400 in [o["price"] for o in best["options"]]  # le moins cher reste proposé
+    assert ASKED[-1]["sort"] == "quality"
+    assert p.quote([(PARIS, TOKYO, DAY)], "oduration")["total"] == 600
+
+
 def test_horaires_escales_et_autres_vols(fake):
     answers, _ = fake
     direct = flight("CDG", "HND", 900)

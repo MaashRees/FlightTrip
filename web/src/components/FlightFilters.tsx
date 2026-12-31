@@ -3,7 +3,7 @@ import { hasFilters } from '../lib/trip';
 import type { Filters } from '../lib/types';
 import { Icon } from './Icon';
 
-/** Filtres des vols d'un voyage : voyageurs, classe, escales, heure de départ, durée, bagages. */
+/** Filtres des vols d'un voyage : vol proposé, voyageurs, classe, escales, heure de départ, durée, bagages. */
 export function FlightFilters({ value, onChange }: { value: Filters; onChange: (f: Filters) => void }) {
   const set = (patch: Partial<Filters>) => onChange({ ...value, ...patch });
   const number = (v: string) => (v === '' ? null : Number(v));
@@ -13,14 +13,19 @@ export function FlightFilters({ value, onChange }: { value: Filters; onChange: (
         <span><strong>Filtres des vols</strong><small>{hasFilters(value) ? filtersText(value) : 'Aucun : le moins cher, à toute heure'}</small></span>
       </summary>
       <div className="fields">
-        <div className="filter-row">
-          <span id="voyageurs">Voyageurs</span>
-          <div className="stepper" role="group" aria-labelledby="voyageurs">
-            <button type="button" className="ghost" aria-label="Un voyageur de moins" disabled={value.adults <= 1} onClick={() => set({ adults: value.adults - 1 })}><Icon name="minus" /></button>
-            <span aria-live="polite">{value.adults}<small> {value.adults > 1 ? 'adultes' : 'adulte'}</small></span>
-            <button type="button" className="ghost" aria-label="Un voyageur de plus" disabled={value.adults >= 9} onClick={() => set({ adults: value.adults + 1 })}><Icon name="plus" /></button>
-          </div>
-        </div>
+        <label>Vol proposé pour chaque trajet
+          <select value={value.sort ?? 'price'} onChange={(e) => set({ sort: e.target.value as Filters['sort'] })}>
+            <option value="price">Le moins cher</option>
+            <option value="quality">Le meilleur compromis prix et durée</option>
+            <option value="duration">Le plus rapide</option>
+          </select>
+        </label>
+        <Counter label="Adultes" hint="12 ans et plus" one="adulte" many="adultes" value={value.adults} min={1} max={9 - (value.children ?? 0)}
+          onChange={(adults) => set({ adults, infants: Math.min(value.infants ?? 0, adults) })} />
+        <Counter label="Enfants" hint="2 à 11 ans" one="enfant" many="enfants" value={value.children ?? 0} min={0} max={9 - value.adults}
+          onChange={(children) => set({ children })} />
+        <Counter label="Bébés" hint="moins de 2 ans, sur les genoux" one="bébé" many="bébés" value={value.infants ?? 0} min={0} max={Math.min(4, value.adults)}
+          onChange={(infants) => set({ infants })} />
         <label>Classe
           <select value={value.cabin} onChange={(e) => set({ cabin: e.target.value as Filters['cabin'] })}>
             <option value="M">Économique</option>
@@ -54,7 +59,23 @@ export function FlightFilters({ value, onChange }: { value: Filters; onChange: (
         <label className="check"><input type="checkbox" checked={value.cabinBag} onChange={(e) => set({ cabinBag: e.target.checked })} />Bagage cabine compris</label>
         <label className="check"><input type="checkbox" checked={value.checkedBag} onChange={(e) => set({ checkedBag: e.target.checked })} />Bagage en soute compris</label>
       </div>
-      <p className="note">Les filtres valent pour tous les vols du voyage. Avec plusieurs voyageurs ou des bagages, les prix affichés sont ceux du groupe, bagages compris.</p>
+      <p className="note">Les filtres valent pour tous les vols du voyage. Avec plusieurs voyageurs ou des bagages, les prix affichés sont ceux du groupe, bagages compris. Le meilleur compromis compte 15 € par heure de voyage en moins et par voyageur : un vol un peu plus cher mais bien plus court passe devant.</p>
     </details>
+  );
+}
+
+/** Un nombre de voyageurs, avec ses boutons − et +. */
+function Counter({ label, hint, one, many, value, min, max, onChange }:
+  { label: string; hint: string; one: string; many: string; value: number; min: number; max: number; onChange: (n: number) => void }) {
+  const id = `nb-${one}`;
+  return (
+    <div className="filter-row">
+      <span id={id}>{label}<small> {hint}</small></span>
+      <div className="stepper" role="group" aria-labelledby={id}>
+        <button type="button" className="ghost" aria-label={`Un ${one} de moins`} disabled={value <= min} onClick={() => onChange(value - 1)}><Icon name="minus" /></button>
+        <span aria-live="polite">{value}<small> {value > 1 ? many : one}</small></span>
+        <button type="button" className="ghost" aria-label={`Un ${one} de plus`} disabled={value >= max} onClick={() => onChange(value + 1)}><Icon name="plus" /></button>
+      </div>
+    </div>
   );
 }

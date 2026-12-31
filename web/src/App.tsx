@@ -9,6 +9,9 @@ import { Device } from './pages/Device';
 import { SharedGuide } from './pages/SharedGuide';
 import { StepPage } from './pages/StepPage';
 import { useScene } from './lib/scene';
+import { isMember, useAccount } from './lib/account';
+import { useAutoShare } from './lib/share';
+import { useGuides } from './lib/store';
 import { Planner } from './pages/Planner';
 import { TripPage } from './pages/TripPage';
 
@@ -18,6 +21,7 @@ export function App() {
   const [path] = useLocation();
   const { flying } = useScene();
   useEffect(() => { scrollTo(0, 0); }, [path]); // scrollTo renvoie une promesse sur Chrome récent
+  useAutoShare(useGuides(), isMember(useAccount()));
   return (
     <div className={flying ? 'layout flying' : 'layout'}>
       <div className="stage"><Suspense fallback={null}><Globe /></Suspense></div>

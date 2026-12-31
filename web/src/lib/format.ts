@@ -32,9 +32,15 @@ const CABINS = { M: 'économique', W: 'économique premium', C: 'affaires', F: '
 const HOURS = { any: '', morning: 'départ le matin', afternoon: 'départ l’après-midi', evening: 'départ le soir' } as const;
 
 /** Les filtres d'un voyage, en une ligne. */
+/** Le vol proposé pour chaque trajet, selon le tri choisi. */
+export const SORTS = { price: 'le moins cher', quality: 'le meilleur compromis', duration: 'le plus rapide' } as const;
+
 export function filtersText(f: import('./types').Filters): string {
   return [
+    (f.sort ?? 'price') !== 'price' && `vol ${SORTS[f.sort!]}`,
     plural(f.adults, 'adulte'),
+    f.children && plural(f.children, 'enfant'),
+    f.infants && plural(f.infants, 'bébé'),
     f.cabin !== 'M' && `classe ${CABINS[f.cabin]}`,
     f.maxStops === 0 ? 'vols directs' : f.maxStops !== null && `${plural(f.maxStops, 'escale')} au plus`,
     HOURS[f.hours],
