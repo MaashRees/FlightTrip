@@ -74,3 +74,9 @@ export function chosenTotal(trip: Trip): number | null {
   if (!q || q.total === null) return null;
   return q.legs.reduce((n, l) => n + (pickFlight(l, trip.choices?.[legKey(l)]).offer?.price ?? 0), 0);
 }
+
+/** Vol choisi pour chaque trajet du voyage (null : celui proposé). */
+export const choicesOf = (trip: Trip, legs: Leg[]): (string | null)[] =>
+  legs.map((l) => trip.choices?.[legKey({ from: l.from.city.id, to: l.to.city.id, date: l.date })] ?? null);
+/** Les choix en un texte, comme le serveur les note pour une alerte ('' sans choix). */
+export const choicesKey = (choices: (string | null)[]) => (choices.some(Boolean) ? choices.map((c) => c ?? '').join('|') : '');

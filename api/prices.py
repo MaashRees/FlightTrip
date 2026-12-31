@@ -212,6 +212,21 @@ def alternatives(flights: list[dict]) -> tuple[list[dict], list[dict]]:
     return by_time(picked), by_time(others)
 
 
+def flight_id(o: dict) -> str:
+    """Repère d'un vol, le même que dans l'application (flightId) : horaires et numéros de vol."""
+    numbers = "+".join(s.get("flight") or "" for s in o.get("segments") or [])
+    return "|".join([o.get("departure") or "", o.get("arrival") or "", numbers or "+".join(o.get("airlines") or [])])
+
+
+def price_of(offer: dict, choice: str | None) -> int:
+    """Prix du vol choisi s'il est encore proposé, sinon celui du vol proposé."""
+    if choice:
+        for o in [offer, *(offer.get("options") or []), *(offer.get("others") or [])]:
+            if flight_id(o) == choice:
+                return o["price"]
+    return offer["price"]
+
+
 def on_sale(key: tuple) -> bool:
     """Vol à venir que les compagnies vendent déjà."""
     today = date.today()
@@ -309,9 +324,12 @@ class Prices:
             "seen_at": seen.isoformat() if seen else None, "offer": offer,
         }
 
-    def quote(self, legs: list[tuple[dict, dict, date]], filters: str = "") -> dict:
+    def quote(self, legs: list[tuple[dict, dict, date]], filters: str = "", choices: list | None = None) -> dict:
+        """Prix des vols. `choices` : repère du vol choisi pour chaque trajet (ou None) ; le total
+        et la courbe suivent alors ces vols tant qu'ils sont proposés."""
         today = date.today()
         keys = [(a["id"], b["id"], day.isoformat(), filters) for a, b, day in legs]
+        choice = dict(zip(keys, choices or []))
         for key in keys:
             if on_sale(key):
                 self._rows("INSERT OR REPLACE INTO watched VALUES (?,?,?,?,?)", (*key, today.isoformat()))
@@ -323,7 +341,7 @@ class Prices:
             for seen_day, offer in self._rows(
                 "SELECT seen_day, offer FROM offers WHERE from_id=? AND to_id=? AND flight_day=? AND filters=?", key):
                 if offer := json.loads(offer):
-                    by_day.setdefault(seen_day, {})[key] = offer["price"]
+                    by_day.setdefault(seen_day, {})[key] = price_of(offer, choice.get(key))
         history = [
             {"date": d, "total": sum(found[k] for k in keys)}
             for d, found in sorted(by_day.items()) if len(found) == len(set(keys))
@@ -331,16 +349,17 @@ class Prices:
         complete = all(l["offer"] for l in result)
         return {
             "demo": False, "currency": "EUR", "legs": result, "history": history, "filters": filters,
-            "total": sum(l["offer"]["price"] for l in result) if complete else None,
+            "total": sum(price_of(l["offer"], choice.get(k)) for k, l in zip(keys, result)) if complete else None,
         }
 
-    def total(self, keys: list[tuple]) -> int | None:
-        """Prix du voyage si chaque vol a un prix récent, sinon rien."""
-        offers = [self.latest(key) for key in keys]
+    def total(self, legs: list[tuple]) -> int | None:
+        """Prix du voyage si chaque vol a un prix récent, sinon rien. Un trajet est (départ,
+        arrivée, jour, filtres) suivi, s'il y en a un, du repère du vol choisi."""
+        offers = [self.latest(tuple(leg[:4])) for leg in legs]
         now = datetime.now(timezone.utc)
         if any(not o or not o[1] or now - o[0] > RECENT for o in offers):
             return None
-        return sum(o[1]["price"] for o in offers)
+        return sum(price_of(o[1], leg[4] if len(leg) > 4 else None) for o, leg in zip(offers, legs))
 
     def watch_once(self, pause: float = 5) -> int:
         """Relève une fois par jour les vols demandés récemment."""

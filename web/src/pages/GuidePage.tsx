@@ -3,7 +3,7 @@ import { Link, useLocation } from 'wouter';
 import { Icon } from '../components/Icon';
 import { Picture } from '../components/Picture';
 import { photoCredits } from '../lib/api';
-import { dayMonth, fullDate, plural, price } from '../lib/format';
+import { dayMonth, fullDate, money, plural, price } from '../lib/format';
 import { datesOf, daysOf, emptyStep, newId, onMap, placesOf, shareGuide } from '../lib/guide';
 import { setScene, useScene, useShowOnMap } from '../lib/scene';
 import { isMember, useAccount } from '../lib/account';
@@ -169,7 +169,7 @@ function Budget({ guide, change, days }: Part & { days: number }) {
   return (
     <div className="part">
       {guide.costs.length > 0 && (
-        <p className="total">{price(total)}<small>
+        <p className="total">{money(total)}<small>
           {guide.people > 1 && `${price(total / guide.people)} par personne, `}{price(total / days / guide.people)} par jour{guide.people > 1 && ' et par personne'}
         </small></p>
       )}
@@ -183,7 +183,7 @@ function Budget({ guide, change, days }: Part & { days: number }) {
       </div>
       <ul className="rows">
         {guide.costs.map((c) => (
-          <li key={c.id}><span>{c.label}</span><b>{price(c.amount)}</b>
+          <li key={c.id}><span>{c.label}</span><b>{money(c.amount)}</b>
             <button className="ghost" aria-label={`Retirer ${c.label}`} onClick={() => change((g) => ({ costs: g.costs.filter((x) => x.id !== c.id) }))}><Icon name="close" /></button>
           </li>
         ))}
@@ -191,7 +191,7 @@ function Budget({ guide, change, days }: Part & { days: number }) {
       <form className="line" onSubmit={(e) => {
         e.preventDefault();
         if (!label.trim() || !amount.trim() || !Number.isFinite(value) || value < 0) return;
-        change((g) => ({ costs: [...g.costs, { id: newId(), label: label.trim(), amount: value }] }));
+        change((g) => ({ costs: [...g.costs, { id: newId(), label: label.trim(), amount: Math.round(value * 100) / 100 }] }));
         setLabel(''); setAmount('');
       }}>
         <input aria-label="Dépense" value={label} maxLength={80} placeholder="Location du van" onChange={(e) => setLabel(e.target.value)} />

@@ -147,6 +147,7 @@ class LegIn(BaseModel):
     from_id: int
     to_id: int
     date: date
+    choice: str | None = Field(None, max_length=300)  # vol choisi à la place de celui proposé
 
     @field_validator("date")
     @classmethod
@@ -256,7 +257,7 @@ def quotes(body: QuoteIn, request: Request):
             raise too_many("Tu as utilisé tes recherches de prix du jour. Avec l'essai gratuit de 7 jours, tu en as bien plus.",
                            "visitor_quota")
         raise too_many("Tu as utilisé tes recherches de prix du jour. Les prix déjà trouvés restent visibles ; réessaie demain.")
-    return prices.quote(legs, filters)
+    return prices.quote(legs, filters, [l.choice for l in body.legs])
 
 
 @app.get("/api/alerts/key")
@@ -286,7 +287,7 @@ def alert_on(body: AlertIn, request: Request):
     if not alerts_limit.take(client_ip(request)):
         raise too_many("Trop d'alertes activées en peu de temps. Réessaie dans une heure.")
     filters = signature(**body.filters.model_dump())
-    keys = [(city(l.from_id)["id"], city(l.to_id)["id"], l.date.isoformat(), filters) for l in body.legs]
+    keys = [(city(l.from_id)["id"], city(l.to_id)["id"], l.date.isoformat(), filters, l.choice or "") for l in body.legs]
     if min(k[2] for k in keys) < date.today().isoformat():
         raise HTTPException(409, "La date de départ est passée.")
     # Les services de notification exigent une adresse de contact : celle du site.

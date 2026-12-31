@@ -53,8 +53,10 @@ def allowed(endpoint: str) -> bool:
 
 
 def full(leg: list) -> tuple:
-    """(départ, arrivée, jour, filtres). Les alertes d'avant les filtres n'en ont pas."""
-    return tuple(leg) if len(leg) == 4 else (*leg, "")
+    """(départ, arrivée, jour, filtres, vol choisi). Les alertes plus anciennes n'ont ni
+    filtres ni vol choisi."""
+    leg = tuple(leg)
+    return leg + ("", "")[len(leg) - 3:] if len(leg) < 5 else leg
 
 
 def euros(n: int) -> str:
@@ -154,6 +156,7 @@ class Alerts:
         return {
             "on": True, "name": name, "below": threshold(reference),
             "legs": ",".join("-".join(map(str, leg[:3])) for leg in legs), "filters": legs[0][3],
+            "choices": "|".join(leg[4] for leg in legs) if any(leg[4] for leg in legs) else "",
         }
 
     def owner(self, endpoint: str, trip_id: str) -> tuple[bool, str | None]:
@@ -179,7 +182,7 @@ class Alerts:
                 for e, t, n, l, r, s, o, u in alerts if self.is_active(u)]
 
     def watched_keys(self) -> set[tuple]:
-        return {leg for alert in self._all() for leg in alert[3]}
+        return {leg[:4] for alert in self._all() for leg in alert[3]}
 
     def check(self) -> int:
         """Compare chaque voyage au dernier prix signalé. Renvoie le nombre d'envois."""
