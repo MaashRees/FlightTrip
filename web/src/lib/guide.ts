@@ -1,5 +1,6 @@
-import { addDays, today } from './trip';
-import type { Guide, Photo, Place, Step, Trip } from './types';
+import { clock, dayMonth, dayShift } from './format';
+import { addDays, filtersOf, legKey, legsOf, peopleOf, pickFlight, quoteMatches, today } from './trip';
+import type { Guide, Offer, Photo, Place, Step, Trip } from './types';
 
 export const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
@@ -28,14 +29,50 @@ export const emptyGuide = (name: string): Guide => ({
   id: newId(), name, start: null, people: 1, steps: [emptyStep('Première étape')], items: [], costs: [],
 });
 
-/** Un voyage en avion devient un carnet : une étape par ville. */
-export const fromTrip = (trip: Trip): Guide => ({
-  ...emptyGuide(trip.name), start: trip.start, credits: trip.credits,
-  steps: trip.stops.slice(1).map(({ city, nights }) => ({
-    id: newId(), title: city.name, days: nights,
-    places: [{ id: newId(), name: city.name, lat: city.lat, lng: city.lng, photo: city.photo }],
-  })),
-});
+/** Un vol en une ligne : jour, horaires, aéroports, compagnies et numéros de vol. */
+function flightLine(o: Offer, date: string): string {
+  const day = o.departure?.slice(0, 10) ?? date;
+  const times = o.departure && o.arrival
+    ? ` ${clock(o.departure)} → ${clock(o.arrival)}${dayShift(o.departure, o.arrival) > 0 ? ` (+${dayShift(o.departure, o.arrival)})` : ''}` : '';
+  const numbers = (o.segments ?? []).map((x) => x.flight).filter(Boolean).join(', ');
+  const where = o.from_iata ? `, ${o.from_iata} → ${o.to_iata}` : '';
+  return `${dayMonth(day)}${times}${where}, ${o.airlines.join(', ')}${numbers ? ` (${numbers})` : ''}`;
+}
+
+/** Heure et numéros du vol, pour le retrouver au moment de réserver : « (22:20, VY8131) ». */
+function bookingHint(o: Offer): string {
+  const numbers = (o.segments ?? []).map((x) => x.flight).filter(Boolean).join(', ');
+  const parts = [o.departure && clock(o.departure), numbers || o.airlines.join(', ')].filter(Boolean);
+  return parts.length ? ` (${parts.join(', ')})` : '';
+}
+
+/** Un voyage en avion devient un carnet : une étape par ville. Les vols retenus (choisis, sinon
+ *  ceux proposés) vont dans les notes des étapes, le budget et la liste « À préparer ». */
+export function fromTrip(trip: Trip): Guide {
+  const quote = quoteMatches(trip) ? trip.quote : undefined;
+  const flights = legsOf(trip).map((leg, i) => {
+    const q = quote?.legs[i];
+    return { leg, offer: pickFlight(q, q && trip.choices?.[legKey(q)]).offer };
+  });
+  const route = ({ leg }: (typeof flights)[number]) => `${leg.from.city.name} → ${leg.to.city.name}`;
+  const note = (label: string, f: (typeof flights)[number] | undefined) =>
+    f?.offer ? `${label} : ${flightLine(f.offer, f.leg.date)}.` : '';
+  const last = trip.stops.length - 1;
+  return {
+    ...emptyGuide(trip.name), start: trip.start, credits: trip.credits, people: peopleOf(filtersOf(trip)),
+    steps: trip.stops.slice(1).map(({ city, nights }, i) => ({
+      id: newId(), title: city.name, days: nights,
+      note: [note('Vol aller', flights[i]), i + 1 === last && trip.roundTrip ? note('Vol retour', flights[i + 1]) : '']
+        .filter(Boolean).join('\n') || undefined,
+      places: [{ id: newId(), name: city.name, lat: city.lat, lng: city.lng, photo: city.photo }],
+    })),
+    items: flights.map((f) => ({
+      id: newId(), done: false,
+      text: `Réserver le vol ${route(f)} du ${dayMonth(f.offer?.departure?.slice(0, 10) ?? f.leg.date)}${f.offer ? bookingHint(f.offer) : ''}`,
+    })),
+    costs: flights.flatMap((f) => (f.offer ? [{ id: newId(), label: `Vol ${route(f)}`, amount: f.offer.price }] : [])),
+  };
+}
 
 /** Itinéraire routier réel, calculé par Google Maps. */
 export function directions(places: Place[]): string | null {

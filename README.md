@@ -16,10 +16,10 @@ Un carnet prépare un voyage jour par jour, avec ou sans vols, avec ou sans date
 - Carte routière détaillée, survol du parcours, itinéraire réel ouvert dans Google Maps
 - Recherche de lieux, et exploration de ce qui est connu à 10, 30 ou 80 km d'une étape
 - Notes, nuits, lieux vus, liste de préparation, budget total, par personne et par jour
-- Partage par fichier, ou par lien avec l'essai ou un compte (carnet chiffré dans le navigateur, clé dans le lien)
+- Partage par fichier, ou par lien avec l'essai ou un compte (carnet chiffré dans le navigateur, clé dans le lien ; le lien se met à jour tout seul après chaque changement)
 - Textes toujours lisibles sans réseau ; photos à télécharger d'un bouton ; carte lisible dans les zones déjà vues
 
-Un voyage en avion se transforme en carnet depuis sa page.
+Un voyage en avion se transforme en carnet depuis sa page : les vols retenus vont dans les notes des étapes, le budget et la liste « À préparer ».
 
 **Ne pas mettre de carnet personnel dans ce dépôt** : il est public. Le fichier partagé contient dates, notes et budget.
 
@@ -31,7 +31,8 @@ Un voyage en avion se transforme en carnet depuis sa page.
 - Globe 3D avec survol animé et photo de chaque ville
 - Prix réels en euros, avec horaires, compagnies, numéros de vol, escales (lieu et durée), bagages compris et lien vers chaque vol sur Kiwi.com
 - Autres vols par trajet (4 mis en avant : direct, plus rapide, plus tôt, plus tard), chacun pouvant être choisi à la place du moins cher dans le total
-- Filtres par voyage : voyageurs, classe, escales, heure de départ, durée de vol, bagage cabine ou en soute (envoyés à Kiwi.com ; prix du groupe, bagages compris)
+- Vol proposé au choix : le moins cher, le plus rapide ou le meilleur compromis prix et durée
+- Filtres par voyage : adultes, enfants, bébés, classe, escales, heure de départ, durée de vol, bagage cabine ou en soute (envoyés à Kiwi.com ; prix du groupe, bagages compris)
 - Relevé quotidien des vols consultés depuis moins de 30 jours, pour tracer l'évolution du prix
 - Alerte par notification quand le total d'un voyage baisse d'au moins 5 %, même application fermée
 - Installation sur l'écran d'accueil et consultation hors ligne des voyages enregistrés

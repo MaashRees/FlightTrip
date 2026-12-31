@@ -39,12 +39,12 @@ def _offer(a: dict, b: dict, day: date, price: int, stops: int, hour: int, km: f
     }
 
 
-def quote(legs: list[tuple[dict, dict, date]], today: date, adults: int = 1) -> dict:
+def quote(legs: list[tuple[dict, dict, date]], today: date, adults: float = 1) -> dict:
     result = []
     for a, b, day in legs:
         km = haversine_km(a, b)
         stops = 0 if km < 5500 else 1 if km < 13000 else 2
-        price = leg_price(a, b, day, today) * adults
+        price = round(leg_price(a, b, day, today) * adults)
         offer = _offer(a, b, day, price, stops, 6 + int(8 * _noise(a["id"], b["id"], day)), km)
         offer["options"] = [
             _offer(a, b, day, round(price * 1.18), stops, 9, km),
@@ -59,7 +59,7 @@ def quote(legs: list[tuple[dict, dict, date]], today: date, adults: int = 1) -> 
         seen = today - timedelta(days=back)
         history.append({
             "date": seen.isoformat(),
-            "total": sum(leg_price(a, b, day, seen) for a, b, day in legs) * adults,
+            "total": round(sum(leg_price(a, b, day, seen) for a, b, day in legs) * adults),
         })
     return {
         "demo": True, "currency": "EUR", "total": sum(l["offer"]["price"] for l in result),

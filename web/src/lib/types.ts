@@ -21,6 +21,10 @@ export type Offer = {
 /** Filtres de recherche des vols, les mêmes pour tout le voyage. */
 export type Filters = {
   adults: number;
+  /** Enfants de 2 à 11 ans, bébés de moins de 2 ans (sur les genoux d'un adulte). */
+  children?: number; infants?: number;
+  /** Vol proposé pour chaque trajet : le moins cher, le meilleur compromis prix et durée, le plus rapide. */
+  sort?: 'price' | 'quality' | 'duration';
   /** Économique, premium, affaires, première. */
   cabin: 'M' | 'W' | 'C' | 'F';
   maxStops: number | null;

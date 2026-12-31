@@ -71,12 +71,21 @@ def connect() -> sqlite3.Connection:
     return db
 
 
+SORTS = ("price", "quality", "duration")  # le moins cher, le meilleur compromis, le plus rapide
+HOUR_VALUE = 15  # meilleur compromis : une heure de voyage en moins vaut 15 € par voyageur
+
+
 def signature(adults: int = 1, cabin: str = "M", max_stops: int | None = None, hours: str = "any",
-              max_hours: int | None = None, cabin_bag: bool = False, checked_bag: bool = False) -> str:
-    """Filtres d'un voyage en texte court et stable, '' sans filtre. Ex. : 'a2.s0.hmorning.b'."""
+              max_hours: int | None = None, cabin_bag: bool = False, checked_bag: bool = False,
+              children: int = 0, infants: int = 0, sort: str = "price") -> str:
+    """Filtres d'un voyage en texte court et stable, '' sans filtre. Ex. : 'a2.e1.s0.hmorning.b.oquality'."""
     parts = []
     if adults != 1:
         parts.append(f"a{adults}")
+    if children:
+        parts.append(f"e{children}")  # enfants de 2 à 11 ans
+    if infants:
+        parts.append(f"n{infants}")  # bébés de moins de 2 ans
     if cabin != "M":
         parts.append(f"c{cabin}")
     if max_stops is not None:
@@ -89,16 +98,46 @@ def signature(adults: int = 1, cabin: str = "M", max_stops: int | None = None, h
         parts.append("b")
     if checked_bag:
         parts.append("k")
+    if sort != "price":
+        parts.append(f"o{sort}")
     return ".".join(parts)
+
+
+def sort_of(filters: str) -> str:
+    return next((p[1:] for p in filters.split(".") if p.startswith("o")), "price")
+
+
+def travelers(filters: str) -> int:
+    """Voyageurs qui paient un siège : adultes et enfants (un bébé voyage sur les genoux)."""
+    counts = {p[0]: int(p[1:]) for p in filters.split(".") if p[:1] in ("a", "e") and p[1:].isdigit()}
+    return counts.get("a", 1) + counts.get("e", 0)
+
+
+def rank(flights: list[dict], filters: str) -> list[dict]:
+    """Vols dans l'ordre voulu : le premier est celui proposé, compté dans le total et suivi."""
+    sort = sort_of(filters)
+    hours = lambda f: f["outbound"]["durationSeconds"] / 3600
+    if sort == "duration":
+        return sorted(flights, key=lambda f: (f["outbound"]["durationSeconds"], f["price"]))
+    if sort == "quality":
+        people = travelers(filters)
+        return sorted(flights, key=lambda f: (f["price"] / people + HOUR_VALUE * hours(f), f["price"]))
+    return sorted(flights, key=lambda f: f["price"])
 
 
 def kiwi_args(filters: str) -> dict:
     """Ce que Kiwi doit recevoir pour ces filtres. Les prix sont alors ceux du groupe, bagages compris."""
-    args, adults, parts = {}, 1, [p for p in filters.split(".") if p]
+    args, adults, children, parts = {}, 1, 0, [p for p in filters.split(".") if p]
     for part in parts:
         kind, value = part[0], part[1:]
         if kind == "a":
             adults = args["adults"] = int(value)
+        elif kind == "e":
+            children = args["children"] = int(value)
+        elif kind == "n":
+            args["infants"] = int(value)
+        elif kind == "o":
+            args["sort"] = value
         elif kind == "c":
             args["cabinClass"] = value
         elif kind == "s":
@@ -109,8 +148,12 @@ def kiwi_args(filters: str) -> dict:
             args["max_fly_duration"] = int(value)
     if "b" in parts:
         args["adults_hand_bags"] = [1] * adults
+        if children:
+            args["children_hand_bags"] = [1] * children
     if "k" in parts:
         args["adults_hold_bags"] = [1] * adults
+        if children:
+            args["children_hold_bags"] = [1] * children
     return args
 
 
@@ -139,16 +182,18 @@ def summarize(flight: dict) -> dict:
 
 
 def alternatives(flights: list[dict]) -> tuple[list[dict], list[dict]]:
-    """Autres vols, en plus du moins cher : ceux à proposer (direct, plus rapide, plus tôt, plus
-    tard, puis les moins chers suivants) et tous les autres. Triés par heure de départ."""
+    """Autres vols, en plus du premier (celui proposé) : ceux à mettre en avant (moins cher,
+    direct, plus rapide, plus tôt, plus tard, puis les suivants dans l'ordre voulu) et tous
+    les autres. Triés par heure de départ."""
     first, rest = flights[0], flights[1:]
     departure = lambda f: f["outbound"]["departureTime"]
     candidates = [
+        min((f for f in rest if f["price"] < first["price"]), key=lambda f: f["price"], default=None),
         min((f for f in rest if f["outbound"]["stops"] == 0), key=lambda f: f["price"], default=None),
         min(rest, key=lambda f: f["outbound"]["durationSeconds"], default=None),
         min(rest, key=departure, default=None),
         max(rest, key=departure, default=None),
-        *rest,  # déjà du moins cher au plus cher
+        *rest,  # déjà dans l'ordre voulu
     ]
     picked, seen = [], {(departure(first), first["outbound"]["arrivalTime"])}
     for f in candidates:
@@ -230,6 +275,7 @@ class Prices:
                 flights = kiwi.search(place(a), place(b), day, day, wider, lambda: self._spend(for_visitor),
                                       kiwi_args(key[3]))
                 offer = None
+                flights = rank(flights, key[3])
                 if flights:
                     options, others = alternatives(flights)
                     offer = {**summarize(flights[0]), "options": options, "others": others}

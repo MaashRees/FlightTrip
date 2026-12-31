@@ -7,12 +7,12 @@ import { Picture } from '../components/Picture';
 import { PriceChart } from '../components/PriceChart';
 import { fetchQuote, photoCredits } from '../lib/api';
 import { FlightLeg } from '../components/FlightLeg';
-import { country, dayMonth, filtersText, fullDate, km, plural, price } from '../lib/format';
+import { country, dayMonth, filtersText, SORTS, fullDate, km, plural, price } from '../lib/format';
 import { distanceKm } from '../lib/geo';
 import { setScene, useScene, useShowOnGlobe } from '../lib/scene';
 import { fromTrip } from '../lib/guide';
 import { deleteTrip, patchTrip, saveGuide, useTrips } from '../lib/store';
-import { addDays, filtersKey, filtersOf, hasFilters, legKey, legsOf, nightsOf, pickFlight, quoteMatches, today } from '../lib/trip';
+import { addDays, filtersKey, filtersOf, hasFilters, legKey, peopleOf, legsOf, nightsOf, pickFlight, quoteMatches, today } from '../lib/trip';
 import { dropAlert } from '../lib/push';
 import type { Trip } from '../lib/types';
 
@@ -81,9 +81,9 @@ function Details({ trip }: { trip: Trip }) {
           <>
             {quote.demo && <p className="demo"><b>Prix fictifs.</b> Ils servent à essayer l’application : ne réserve rien d’après ces montants.</p>}
             {missing.length < legs.length && (
-              <p className="total">{price(known)}<small>{filters.adults > 1 ? `pour ${filters.adults} voyageurs` : 'par personne'}, {missing.length ? `${legs.length - missing.length} vols sur ${legs.length}` : plural(legs.length, 'vol')}</small></p>
+              <p className="total">{price(known)}<small>{peopleOf(filters) > 1 ? `pour ${peopleOf(filters)} voyageurs` : 'par personne'}, {missing.length ? `${legs.length - missing.length} vols sur ${legs.length}` : plural(legs.length, 'vol')}</small></p>
             )}
-            {anyChosen && <p className="note">Total avec les vols que tu as choisis. La courbe et l’alerte suivent les vols les moins chers{quote.total !== null && known !== quote.total ? ` (${price(quote.total)} aujourd’hui)` : ''}.</p>}
+            {anyChosen && <p className="note">Total avec les vols que tu as choisis. La courbe et l’alerte suivent les vols proposés{quote.total !== null && known !== quote.total ? ` (${price(quote.total)} aujourd’hui)` : ''}.</p>}
             {missing.length > 0 && <p className="warning">{missing.some((l) => l.problem === 'error')
               ? 'Kiwi.com n’a pas répondu pour tous les vols. Rouvre ce voyage dans quelques minutes.'
               : missing.every((l) => l.problem === 'later')
@@ -101,7 +101,7 @@ function Details({ trip }: { trip: Trip }) {
               </>
             ) : quote.total !== null && <p className="note">Le suivi commence aujourd’hui : la courbe apparaîtra dès demain.</p>}
             {!quote.demo && !past && <AlertToggle trip={trip} legs={legs} signature={signature} filters={quote.filters ?? ''} />}
-            {!quote.demo && <p className="note">Prix les plus bas trouvés sur Kiwi.com {filters.adults > 1 ? `pour ${filters.adults} adultes` : 'pour un adulte'}{filters.cabinBag || filters.checkedBag ? ', bagages demandés compris' : ''}.{!filters.cabinBag && quote.legs.some((l) => l.offer && !l.offer.cabin_bag) && ' Certains ne comprennent qu’un petit sac, sans bagage cabine.'} Horaires en heure locale. Vérifie toujours le prix avant de réserver.</p>}
+            {!quote.demo && <p className="note">{(filters.sort ?? 'price') === 'price' ? 'Prix les plus bas trouvés' : `Vol ${SORTS[filters.sort!]} trouvé`} sur Kiwi.com {peopleOf(filters) > 1 ? `pour ${peopleOf(filters)} voyageurs` : 'pour un adulte'}{filters.cabinBag || filters.checkedBag ? ', bagages demandés compris' : ''}.{!filters.cabinBag && quote.legs.some((l) => l.offer && !l.offer.cabin_bag) && ' Certains ne comprennent qu’un petit sac, sans bagage cabine.'} Horaires en heure locale. Vérifie toujours le prix avant de réserver.</p>}
           </>
         ) : !error && <p className="note">Recherche des vols, quelques secondes…</p>}
         {error && <p className="note" role="status">{error}{quote && ' Les derniers prix connus sont affichés.'}{/essai gratuit/.test(error) && <> <Link href="/compte">Commencer l’essai</Link></>}</p>}
@@ -115,7 +115,7 @@ function Details({ trip }: { trip: Trip }) {
             const back = trip.roundTrip && i === legs.length - 1;
             return (
               <li key={i}>
-                <FlightLeg date={l.date} q={quote?.legs[i]} choice={quote?.legs[i] && trip.choices?.[legKey(quote.legs[i])]} onChoose={(id) => quote?.legs[i] && choose(quote.legs[i], id)} />
+                <FlightLeg date={l.date} q={quote?.legs[i]} choice={quote?.legs[i] && trip.choices?.[legKey(quote.legs[i])]} onChoose={(id) => quote?.legs[i] && choose(quote.legs[i], id)} sort={filters.sort} />
                 {back ? <p className="return">Retour à <strong>{l.to.city.name}</strong></p> : (
                   <article className="city">
                     {l.to.city.photo && <Picture photo={l.to.city.photo} alt={`Vue de ${l.to.city.name}`} large />}

@@ -7,7 +7,7 @@ import { dayMonth, fullDate, plural, price } from '../lib/format';
 import { datesOf, daysOf, emptyStep, newId, onMap, placesOf, shareGuide } from '../lib/guide';
 import { setScene, useScene, useShowOnMap } from '../lib/scene';
 import { isMember, useAccount } from '../lib/account';
-import { linkOf, publish, unpublish, urlOf } from '../lib/share';
+import { publish, unpublish, urlOf, useLink } from '../lib/share';
 import { deleteGuide, patchGuide, useGuides } from '../lib/store';
 import type { Guide, Pin } from '../lib/types';
 
@@ -125,7 +125,7 @@ function Overview({ guide }: { guide: Guide }) {
         <button className="secondary" aria-expanded={me?.enabled ? sharing : undefined}
           onClick={() => (me?.enabled ? setSharing(!sharing) : shareGuide(guide))}><Icon name="share" />Partager</button>
         {confirming
-          ? <><button className="danger" onClick={() => { deleteGuide(guide.id); go('/'); }}>Supprimer définitivement</button><button className="secondary" onClick={() => setConfirming(false)}>Garder</button></>
+          ? <><button className="danger" onClick={() => { unpublish(guide.id).catch(() => {}); deleteGuide(guide.id); go('/'); }}>Supprimer définitivement</button><button className="secondary" onClick={() => setConfirming(false)}>Garder</button></>
           : <button className="secondary" onClick={() => setConfirming(true)}><Icon name="trash" />Supprimer</button>}
       </div>
     </main>
@@ -241,7 +241,7 @@ function Offline({ guide }: { guide: Guide }) {
 
 /** Partage par lien (essai ou compte) ou par fichier (toujours). */
 function SharePanel({ guide, member, paused }: { guide: Guide; member: boolean; paused: boolean }) {
-  const [link, setLink] = useState(() => linkOf(guide.id));
+  const link = useLink(guide.id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
@@ -270,18 +270,18 @@ function SharePanel({ guide, member, paused }: { guide: Guide; member: boolean; 
           <input className="link-field" readOnly value={urlOf(link)} aria-label="Lien du carnet" onFocus={(e) => e.target.select()} />
           <div className="actions">
             <button className="secondary" onClick={send}><Icon name="share" />{copied ? 'Lien copié' : 'Envoyer ou copier'}</button>
-            <button className="secondary" disabled={busy} onClick={run(async () => setLink(await publish(guide)))}><Icon name="sync" />Mettre à jour</button>
-            <button className="secondary" disabled={busy} onClick={run(async () => { await unpublish(guide.id); setLink(null); })}><Icon name="trash" />Retirer le lien</button>
+            <button className="secondary" disabled={busy} onClick={run(async () => { await publish(guide); })}><Icon name="sync" />{outdated ? 'Mettre à jour maintenant' : 'Mettre à jour'}</button>
+            <button className="secondary" disabled={busy} onClick={run(async () => { await unpublish(guide.id); })}><Icon name="trash" />Retirer le lien</button>
           </div>
           <p className="note">
-            {outdated ? 'Tu as modifié le carnet depuis : touche « Mettre à jour » pour que le lien montre ces changements. ' : ''}
+            {outdated ? (navigator.onLine ? 'Mise à jour du lien dans quelques secondes… ' : 'Le lien sera mis à jour au retour du réseau. ') : 'Le lien se met à jour tout seul après chaque changement, depuis cet appareil. '}
             Toute personne qui a le lien peut lire le carnet (dates, notes, budget) et en garder une copie. Le lien expire le {fullDate(new Date(link.expiresAt).toISOString().slice(0, 10))}, 90 jours après sa dernière mise à jour.
           </p>
         </>
       ) : (
         <>
           <p className="note">Un lien à envoyer par message. Le carnet est chiffré sur ton appareil : la clé est dans le lien, le serveur ne peut pas le lire.</p>
-          <button className="button" disabled={busy} onClick={run(async () => setLink(await publish(guide)))}><Icon name="share" />{busy ? 'Un instant…' : 'Créer un lien'}</button>
+          <button className="button" disabled={busy} onClick={run(async () => { await publish(guide); })}><Icon name="share" />{busy ? 'Un instant…' : 'Créer un lien'}</button>
         </>
       )) : (
         <p className="note">

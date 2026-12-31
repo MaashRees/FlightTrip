@@ -13,7 +13,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from . import account_routes, demo_prices
 from .accounts import AccountError
@@ -159,12 +159,23 @@ class LegIn(BaseModel):
 class FiltersIn(BaseModel):
     """Filtres de recherche d'un voyage, les mêmes pour tous ses vols."""
     adults: int = Field(1, ge=1, le=9)
+    children: int = Field(0, ge=0, le=8)  # 2 à 11 ans
+    infants: int = Field(0, ge=0, le=4)  # moins de 2 ans, sur les genoux d'un adulte
+    sort: Literal["price", "quality", "duration"] = "price"
     cabin: Literal["M", "W", "C", "F"] = "M"  # économique, premium, affaires, première
     max_stops: int | None = Field(None, ge=0, le=2)
     hours: Literal["any", "morning", "afternoon", "evening"] = "any"  # heure de départ
     max_hours: int | None = Field(None, ge=1, le=48)  # durée de vol maximale
     cabin_bag: bool = False
     checked_bag: bool = False
+
+    @model_validator(mode="after")
+    def seats(self):
+        if self.adults + self.children > 9:
+            raise ValueError("9 voyageurs au plus, enfants compris")
+        if self.infants > self.adults:
+            raise ValueError("un bébé par adulte au plus")
+        return self
 
 
 class QuoteIn(BaseModel):
@@ -233,7 +244,8 @@ def quotes(body: QuoteIn, request: Request):
     legs = [(city(l.from_id), city(l.to_id), l.date) for l in body.legs]
     filters = signature(**body.filters.model_dump())
     if DEMO:
-        return demo_prices.quote(legs, date.today(), body.filters.adults)
+        f = body.filters
+        return {**demo_prices.quote(legs, date.today(), f.adults + f.children + f.infants / 10), "filters": filters}
     # Seuls les vols sans prix récent coûtent une recherche chez Kiwi : ce sont eux qu'on compte.
     stale = prices.stale([(a["id"], b["id"], d.isoformat(), filters) for a, b, d in legs])
     if user := account_routes.member(request):
