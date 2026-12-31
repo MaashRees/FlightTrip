@@ -231,3 +231,4 @@ def test_total_et_courbe_suivent_le_vol_choisi(fake):
     assert q["total"] == 650 and q["history"][-1]["total"] == 650
     assert p.quote([(PARIS, TOKYO, DAY)], "", ["vol-disparu"])["total"] == 400  # plus proposé : le vol proposé
     assert p.total([(PARIS["id"], TOKYO["id"], DAY.isoformat(), "", choice)]) == 650
+    assert p.total([(PARIS["id"], TOKYO["id"], DAY.isoformat(), "", "vol-disparu")]) is None  # l'alerte attend

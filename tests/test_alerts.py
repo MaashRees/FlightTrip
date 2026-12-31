@@ -206,5 +206,14 @@ def test_alerte_suit_le_vol_choisi(setup):
     assert prices.also_watch() == set(LEGS)
     offers(100, 700, 400)  # seul le vol non choisi baisse
     assert alerts.check() == 0
-    offers(100, 500, 400)  # le vol choisi baisse : 900 €
+
+    def without_choice(main1):
+        seen = datetime.now(timezone.utc)
+        prices._rows("INSERT OR REPLACE INTO offers VALUES (?,?,?,?,?,?,?)",
+                     (*LEGS[0], seen.date().isoformat(), seen.isoformat(), json.dumps({"price": main1})))
+
+    without_choice(100)  # le vol choisi n'est plus proposé : pas de fausse baisse à 500 €
+    assert prices.total(legs) is None and alerts.check() == 0
+    assert alerts.status(SUB["endpoint"], "t1")["below"] == 1045  # référence inchangée
+    offers(100, 500, 400)  # le vol choisi revient, en baisse : 900 €
     assert alerts.check() == 1 and "900" in sent[-1]["title"]

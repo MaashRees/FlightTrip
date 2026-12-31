@@ -218,13 +218,20 @@ def flight_id(o: dict) -> str:
     return "|".join([o.get("departure") or "", o.get("arrival") or "", numbers or "+".join(o.get("airlines") or [])])
 
 
+def chosen_price(offer: dict, choice: str | None) -> int | None:
+    """Prix du vol choisi, ou du vol proposé sans choix ; rien si le vol choisi n'est plus proposé."""
+    if not choice:
+        return offer["price"]
+    for o in [offer, *(offer.get("options") or []), *(offer.get("others") or [])]:
+        if flight_id(o) == choice:
+            return o["price"]
+    return None
+
+
 def price_of(offer: dict, choice: str | None) -> int:
     """Prix du vol choisi s'il est encore proposé, sinon celui du vol proposé."""
-    if choice:
-        for o in [offer, *(offer.get("options") or []), *(offer.get("others") or [])]:
-            if flight_id(o) == choice:
-                return o["price"]
-    return offer["price"]
+    found = chosen_price(offer, choice)
+    return offer["price"] if found is None else found
 
 
 def on_sale(key: tuple) -> bool:
@@ -354,12 +361,14 @@ class Prices:
 
     def total(self, legs: list[tuple]) -> int | None:
         """Prix du voyage si chaque vol a un prix récent, sinon rien. Un trajet est (départ,
-        arrivée, jour, filtres) suivi, s'il y en a un, du repère du vol choisi."""
+        arrivée, jour, filtres) suivi, s'il y en a un, du repère du vol choisi. Si un vol choisi
+        n'est plus proposé ce jour-là, rien non plus : l'alerte ne compare pas un autre vol."""
         offers = [self.latest(tuple(leg[:4])) for leg in legs]
         now = datetime.now(timezone.utc)
         if any(not o or not o[1] or now - o[0] > RECENT for o in offers):
             return None
-        return sum(price_of(o[1], leg[4] if len(leg) > 4 else None) for o, leg in zip(offers, legs))
+        found = [chosen_price(o[1], leg[4] if len(leg) > 4 else None) for o, leg in zip(offers, legs)]
+        return None if None in found else sum(found)
 
     def watch_once(self, pause: float = 5) -> int:
         """Relève une fois par jour les vols demandés récemment."""
