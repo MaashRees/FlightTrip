@@ -55,24 +55,41 @@ export async function publish(guide: Guide): Promise<Link> {
   const key = known ? unb64(known.key) : crypto.getRandomValues(new Uint8Array(32));
   const startedAt = Date.now(); // un changement fait pendant l'envoi sera renvoyé ensuite
   const data = await encrypt(guide, key);
+  // Lien retiré pendant l'envoi (« Retirer le lien », carnet supprimé) : on n'en refait pas un.
+  const retired = () => !!known && readLinks()[guide.id]?.id !== known.id;
   let saved;
   try {
     saved = known ? await updateShare(known.id, data) : await createShare(data);
   } catch (e) {
-    if (!known || !(e instanceof ApiError && e.status === 404)) throw e;
-    saved = await createShare(data); // lien expiré ou retiré ailleurs : on en refait un
+    if (!known || !(e instanceof ApiError && e.status === 404) || retired()) throw e;
+    saved = await createShare(data); // lien expiré ou retiré sur le serveur : on en refait un
   }
   const link = { id: saved.id, key: b64(key), updatedAt: startedAt, expiresAt: saved.expires_at * 1000 };
+  if (retired()) {
+    if (saved.id !== known!.id) await deleteShare(saved.id).catch(() => {});
+    throw new Error('Le lien a été retiré.');
+  }
   writeLinks({ ...readLinks(), [guide.id]: link });
   return link;
 }
 
+/** Retire le lien du carnet. Il disparaît d'abord de cet appareil, pour qu'un envoi en cours
+ *  ne le refasse pas ; s'il ne peut pas être coupé sur le serveur, il revient. */
 export async function unpublish(guideId: string) {
   const link = linkOf(guideId);
-  if (link) await deleteShare(link.id);
+  if (!link) return;
+  clearTimeout(timers.get(guideId));
+  timers.delete(guideId);
   const links = readLinks();
   delete links[guideId];
   writeLinks(links);
+  try {
+    await deleteShare(link.id);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return; // déjà retiré ou expiré
+    if (!readLinks()[guideId]) writeLinks({ ...readLinks(), [guideId]: link });
+    throw e;
+  }
 }
 
 /** Ouvre un carnet reçu par lien. Il passe par le même tri qu'un fichier reçu. */
