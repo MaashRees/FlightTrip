@@ -41,12 +41,24 @@ const load = (user: string): Saved => {
   return { user, rev: 0, pushedAt: 0 };
 };
 
+/** Le serveur n'a pas répondu et on ne sait pas encore où en est le compte (hors ligne, en général). */
+let unreachable = false;
+export const useAccountUnreachable = () => useSyncExternalStore(subscribe, () => unreachable);
+
 export async function refreshAccount() {
+  if (unreachable) {
+    unreachable = false;
+    emit();
+  }
   try {
     setMe(await getMe());
     if (isMember(me)) await syncNow();
   } catch {
-    // hors ligne : l'application marche sans compte
+    // hors ligne : l'application marche sans compte ; la page Compte le dit
+    if (!me) {
+      unreachable = true;
+      emit();
+    }
   }
 }
 
@@ -190,6 +202,9 @@ document.addEventListener('visibilitychange', () => {
   lastVisible = Date.now();
   if (isMember(me)) syncNow();
 });
-addEventListener('online', () => { if (isMember(me)) syncNow(); });
+addEventListener('online', () => {
+  if (!me) refreshAccount();
+  else if (isMember(me)) syncNow();
+});
 // Un voyage supprimé sur un autre appareil : son alerte s'arrête aussi ici.
 onRemoteRemove((kind, id) => { if (kind === 'trip') dropAlert(id); });

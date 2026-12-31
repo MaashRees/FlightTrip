@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { Icon } from '../components/Icon';
-import { beginTrial, daysLeft, deleteAccount, signIn, signOut, syncNow, Unsynced, useAccount, useSync } from '../lib/account';
+import { beginTrial, daysLeft, deleteAccount, refreshAccount, signIn, signOut, syncNow, Unsynced, useAccount, useAccountUnreachable, useSync } from '../lib/account';
 import { deviceCode } from '../lib/api';
 import { fullDate } from '../lib/format';
 import { useShowOnGlobe } from '../lib/scene';
@@ -11,6 +11,7 @@ const isoDay = (seconds: number) => new Date(seconds * 1000).toISOString().slice
 export function Account() {
   useShowOnGlobe([], false);
   const me = useAccount();
+  const unreachable = useAccountUnreachable();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const connexion = new URLSearchParams(location.search).get('connexion');
@@ -30,7 +31,18 @@ export function Account() {
       {connexion === 'trop' && <p className="warning" role="alert">Trop de tentatives de connexion depuis cette connexion internet. Réessaie dans quelques minutes.</p>}
       {error && <p className="warning" role="alert">{error}</p>}
 
-      {!me && <p className="lead">Chargement…</p>}
+      {!me && !unreachable && <p className="lead">Chargement…</p>}
+      {!me && unreachable && (
+        <>
+          <p className="lead">
+            {navigator.onLine
+              ? 'Le serveur ne répond pas pour l’instant : la page Compte en a besoin.'
+              : 'Pas de connexion internet : la page Compte en a besoin.'}
+            {' '}Tes voyages et tes carnets restent sur cet appareil.
+          </p>
+          <button className="secondary" onClick={() => refreshAccount()}>Réessayer</button>
+        </>
+      )}
       {me && !me.enabled && <p className="lead">Les comptes ne sont pas activés sur ce serveur. Tout marche sans compte, sur cet appareil.</p>}
 
       {me?.enabled && !user && (
